@@ -56,6 +56,9 @@
   "loginSendLink": "Email me a sign-in link",
   "loginInviteOnlyTitle": "NorbuFlow is invite-only",
   "loginInviteOnlyBody": "Use the email your temple invited. No password needed — we email you a link.",
+  "loginDemoButton": "Browse the demo",
+  "loginDemoHint": "No account needed. You will see made-up sample members and cards, and nothing is saved or sent.",
+  "homeDemoNotice": "You are browsing the demo. Everything here is sample data on this device. Nothing is saved or sent.",
 
   "checkEmailTitle": "Check your email",
   "checkEmailSentTo": "We sent a sign-in link to",
@@ -630,6 +633,7 @@
   "settingsTempleRowSub": "Logo, names, charity no., signature",
   "settingsSwitchRow": "Switch temple",
   "settingsSignOut": "Sign out",
+  "settingsLeaveDemo": "Leave the demo",
 
   "teamTitle": "Temple team",
   "teamNoteAdmin": "Tap a person to change what they can do. Each role gets its own simple home screen.",

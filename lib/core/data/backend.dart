@@ -44,12 +44,16 @@ final class FirebaseBackend implements Backend {
 const _emulatorPort = 5001;
 
 final backendProvider = Provider<Backend>((ref) {
-  final config = ref.watch(appConfigProvider);
-  final functions = FirebaseFunctions.instanceFor(
-    region: config.functionsRegion,
+  // Only where the functions are, so that entering the demo leaves the
+  // backend, and what is built on it, as it was.
+  final (region, emulatorHost) = ref.watch(
+    appConfigProvider.select(
+      (c) => (c.functionsRegion, c.functionsEmulatorHost),
+    ),
   );
-  if (config.functionsEmulatorHost.isNotEmpty) {
-    functions.useFunctionsEmulator(config.functionsEmulatorHost, _emulatorPort);
+  final functions = FirebaseFunctions.instanceFor(region: region);
+  if (emulatorHost.isNotEmpty) {
+    functions.useFunctionsEmulator(emulatorHost, _emulatorPort);
   }
   return FirebaseBackend(functions);
 });

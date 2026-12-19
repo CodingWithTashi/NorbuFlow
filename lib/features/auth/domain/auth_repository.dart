@@ -9,6 +9,10 @@ class AuthUser {
     required this.displayName,
   });
 
+  /// Who the demo signs in as.
+  static const demoId = 'user-dolma';
+  static const demoName = 'Dolma Tsering';
+
   final String id;
   final String email;
   final String displayName;

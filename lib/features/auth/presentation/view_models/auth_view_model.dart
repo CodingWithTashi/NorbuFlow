@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/error/command.dart';
 import '../../../../core/error/result.dart';
 import '../../data/auth_repositories.dart';
@@ -77,10 +78,30 @@ class AuthViewModel extends Notifier<AuthState> {
     };
   }
 
+  /// Opens the demo for someone with no account: sample members on this
+  /// device, nothing sent anywhere. Every repository becomes its fake
+  /// ([DemoSession]), and nothing is saved, so closing the app ends it.
+  void enterDemo() {
+    if (state.isSignedIn || state.completing) return;
+    ref.read(demoSessionProvider.notifier).enter();
+    state = AuthState(
+      user: AuthUser(
+        id: AuthUser.demoId,
+        email: ref.read(appConfigProvider).demoEmail,
+        displayName: AuthUser.demoName,
+      ),
+    );
+  }
+
   Future<void> signOut() async {
-    await runCommand(ref, _repository.signOut, source: 'auth.signOut');
+    final demo = ref.read(demoSessionProvider);
+    // The demo never signed in anywhere, so there is no session to end.
+    if (!demo) {
+      await runCommand(ref, _repository.signOut, source: 'auth.signOut');
+    }
     // Leave the session locally even if the backend call failed.
     state = const AuthState();
+    if (demo) ref.read(demoSessionProvider.notifier).leave();
   }
 }
 

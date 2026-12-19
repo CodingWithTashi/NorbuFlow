@@ -8,7 +8,7 @@ final class FakeAuthRepository extends FakeRepository
     implements AuthRepository {
   FakeAuthRepository(super.latency);
 
-  static const demoUserId = 'user-dolma';
+  static const demoUserId = AuthUser.demoId;
 
   String? _pendingEmail;
 
@@ -30,7 +30,11 @@ final class FakeAuthRepository extends FakeRepository
       throw const SignInLinkFailure(reason: SignInLinkReason.differentDevice);
     }
     _pendingEmail = null;
-    return AuthUser(id: demoUserId, email: email, displayName: 'Dolma Tsering');
+    return AuthUser(
+      id: demoUserId,
+      email: email,
+      displayName: AuthUser.demoName,
+    );
   });
 
   @override

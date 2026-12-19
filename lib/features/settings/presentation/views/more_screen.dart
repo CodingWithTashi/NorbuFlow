@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../app/router/app_routes.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/feedback/app_messenger.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -127,7 +128,9 @@ class MoreScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 20),
           SecondaryButton(
-            label: l10n.settingsSignOut,
+            label: ref.watch(demoSessionProvider)
+                ? l10n.settingsLeaveDemo
+                : l10n.settingsSignOut,
             onPressed: ref.read(authViewModelProvider.notifier).signOut,
           ),
         ],

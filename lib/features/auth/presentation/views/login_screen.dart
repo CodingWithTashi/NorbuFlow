@@ -11,6 +11,7 @@ import '../../../../core/widgets/app_icon.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/buttons.dart';
 import '../../../settings/presentation/widgets/language_toggle.dart';
+import '../view_models/auth_view_model.dart';
 import '../view_models/login_view_model.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -171,6 +172,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             ),
                           ],
                         ),
+                      ),
+                      const SizedBox(height: 28),
+                      SecondaryButton(
+                        label: l10n.loginDemoButton,
+                        onPressed: ref
+                            .read(authViewModelProvider.notifier)
+                            .enterDemo,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        l10n.loginDemoHint,
+                        textAlign: TextAlign.center,
+                        style: type.sans(15, color: colors.inkMuted),
                       ),
                     ],
                   ),

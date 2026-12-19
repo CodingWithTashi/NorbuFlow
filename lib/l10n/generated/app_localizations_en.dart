@@ -167,6 +167,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Use the email your temple invited. No password needed — we email you a link.';
 
   @override
+  String get loginDemoButton => 'Browse the demo';
+
+  @override
+  String get loginDemoHint =>
+      'No account needed. You will see made-up sample members and cards, and nothing is saved or sent.';
+
+  @override
+  String get homeDemoNotice =>
+      'You are browsing the demo. Everything here is sample data on this device. Nothing is saved or sent.';
+
+  @override
   String get checkEmailTitle => 'Check your email';
 
   @override
@@ -1935,6 +1946,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsSignOut => 'Sign out';
+
+  @override
+  String get settingsLeaveDemo => 'Leave the demo';
 
   @override
   String get teamTitle => 'Temple team';

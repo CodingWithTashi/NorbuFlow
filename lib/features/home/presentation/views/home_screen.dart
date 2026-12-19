@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/calendar/tibetan_calendar.dart';
+import '../../../../core/config/app_config.dart';
 import '../../../../core/layout/breakpoints.dart';
 import '../../../../core/layout/responsive.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -33,6 +34,7 @@ class HomeScreen extends ConsumerWidget {
     final name = ref.watch(
       authViewModelProvider.select((auth) => auth.user?.displayName ?? ''),
     );
+    final inDemo = ref.watch(demoSessionProvider);
 
     return AppPage(
       maxWidth: Breakpoints.wideContentMaxWidth,
@@ -69,6 +71,7 @@ class HomeScreen extends ConsumerWidget {
           const SizedBox(height: 4),
           Text(l10n.homeAsk, style: type.sans(17, color: colors.inkMuted)),
           const SizedBox(height: 18),
+          if (inDemo) ...[const _DemoNotice(), const SizedBox(height: 18)],
           ResponsiveGrid(
             minItemWidth: 164,
             maxColumns: 4,
@@ -81,6 +84,40 @@ class HomeScreen extends ConsumerWidget {
                   onTap: () => action.open(context, ref),
                 ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Said on Home for as long as the demo is open, so that sample data is never
+/// taken for a temple's own.
+class _DemoNotice extends StatelessWidget {
+  const _DemoNotice();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: colors.card,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: AppIcon(AppIcons.alert, color: colors.accentText),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              context.l10n.homeDemoNotice,
+              style: context.type.sans(15, color: colors.inkMuted),
+            ),
           ),
         ],
       ),

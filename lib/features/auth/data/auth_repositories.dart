@@ -10,8 +10,11 @@ import 'fake_auth_repository.dart';
 import 'firebase_auth_repository.dart';
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  final config = ref.watch(appConfigProvider);
-  if (!config.useFirebase) return FakeAuthRepository(config.fakeLatency);
+  // The build decides who can sign in, not the demo (which signs in no one).
+  final (firebase, latency) = ref.watch(
+    appConfigProvider.select((c) => (c.firebaseBuild, c.fakeLatency)),
+  );
+  if (!firebase) return FakeAuthRepository(latency);
   return FirebaseAuthRepository(
     auth: FirebaseAuth.instance,
     backend: ref.watch(backendProvider),

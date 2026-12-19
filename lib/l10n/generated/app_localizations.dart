@@ -398,6 +398,24 @@ abstract class AppLocalizations {
   /// **'Use the email your temple invited. No password needed — we email you a link.'**
   String get loginInviteOnlyBody;
 
+  /// No description provided for @loginDemoButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse the demo'**
+  String get loginDemoButton;
+
+  /// No description provided for @loginDemoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'No account needed. You will see made-up sample members and cards, and nothing is saved or sent.'**
+  String get loginDemoHint;
+
+  /// No description provided for @homeDemoNotice.
+  ///
+  /// In en, this message translates to:
+  /// **'You are browsing the demo. Everything here is sample data on this device. Nothing is saved or sent.'**
+  String get homeDemoNotice;
+
   /// No description provided for @checkEmailTitle.
   ///
   /// In en, this message translates to:
@@ -3438,6 +3456,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sign out'**
   String get settingsSignOut;
+
+  /// No description provided for @settingsLeaveDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave the demo'**
+  String get settingsLeaveDemo;
 
   /// No description provided for @teamTitle.
   ///
