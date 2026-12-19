@@ -9,6 +9,7 @@ abstract final class AppRoutes {
   static const login = '/login';
   static const checkEmail = '/check-email';
   static const temples = '/temples';
+  static const addTemple = '/temples/add';
 
   static const home = '/home';
   static const letters = '/home/letters';
@@ -57,8 +58,11 @@ abstract final class AppRoutes {
   /// [isoDate] is `yyyy-MM-dd`.
   static String assign(String isoDate) => '$calendar/assign/$isoDate';
 
-  /// Screens reachable before a temple is chosen.
+  /// Screens reachable before anyone is signed in.
   static const public = {splash, onboarding, login, checkEmail};
+
+  /// Where someone signed in may be before they have chosen a temple.
+  static const withoutTemple = {temples, addTemple};
 
   /// Where the phone tab bar is shown. Everything deeper is a focused task
   /// and hides it.

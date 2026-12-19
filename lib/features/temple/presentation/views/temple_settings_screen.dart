@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/router/app_routes.dart';
@@ -49,7 +49,10 @@ class TempleSettingsScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScreenHeading(title: l10n.templeSettingsTitle, subtitle: draft.url),
+          ScreenHeading(
+            title: l10n.templeSettingsTitle,
+            subtitle: draft.caption,
+          ),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(14),
@@ -78,6 +81,7 @@ class TempleSettingsScreen extends ConsumerWidget {
                         pill: true,
                         minHeight: 48,
                         fontSize: 15,
+                        busy: state.uploadingLogo,
                         onPressed: () async {
                           if (await viewModel.pickLogo()) {
                             ref.toast(l10n.toastLogoUpdated);

@@ -3,13 +3,14 @@ import { randomUUID } from 'node:crypto';
 import type { Caller } from '../../core/caller';
 import { AppError } from '../../core/errors';
 import type { FileStore } from '../../core/file-store';
-import type { NameProblem } from '../cards';
+import { type NameProblem, standardTemplate } from '../cards';
 import type { Accounts } from './accounts';
 import {
   defaultFeatures,
   type MembershipTerm,
   type Role,
   type Temple,
+  type TempleDetails,
   type TempleFeature,
   type TempleRepository,
 } from './temple';
@@ -26,6 +27,20 @@ export interface NewTempleRequest {
   cardTemplate: string;
   membership: MembershipTerm;
   memberNumber: { next: number; prefix: string; minDigits: number };
+}
+
+/** A temple an admin adds from the app, as `temple-settings.input.ts` leaves it. */
+export interface AddTempleRequest {
+  /** Chosen by the app: sent again, it returns the temple it added the first time. */
+  id: string;
+  name: string;
+  description: string;
+  timeZone: string;
+}
+
+/** A temple's details as its admin wants them. */
+export interface UpdateTempleRequest extends TempleDetails {
+  templeId?: string;
 }
 
 /** A temple someone works at, as the app's temple list shows it. */
@@ -84,6 +99,68 @@ export class TempleService {
     return this.existing(id);
   }
 
+  /**
+   * Adds a temple for an admin, who runs it from then on. It prints the
+   * standard card and starts where every temple does. Sent again with the
+   * same id, it returns the temple it added the first time.
+   */
+  async register(caller: Caller, request: AddTempleRequest): Promise<TempleListing> {
+    const roles = await this.access.rolesOf(caller);
+    if (!roles.some(({ role }) => role === 'admin')) {
+      throw AppError.permissionDenied(`${caller.email} runs no temple, so may not add one.`);
+    }
+    const made = await this.temples.findByRequest(request.id);
+    if (made) return { temple: made, role: 'admin' };
+    await this.checkName(standardTemplate, request.name);
+
+    // Temples may share a name. The second gets an id of its own from the
+    // request's, so the same request always asks for the same id.
+    const fromName = idFromName(request.name) || 'temple';
+    const ids = [fromName, `${fromName.slice(0, 51).replace(/-+$/, '')}-${request.id.slice(0, 8)}`];
+    for (const id of ids) {
+      const added = await this.temples.create({
+        id,
+        name: request.name,
+        description: request.description,
+        timeZone: request.timeZone,
+        cardTemplate: standardTemplate,
+        membershipTerm: { kind: 'rolling', months: 12 },
+        features: defaultFeatures,
+        memberNumber: { next: '1', prefix: '', minDigits: 0 },
+        addedBy: { email: caller.email, requestId: request.id },
+      });
+      if (added) return { temple: await this.existing(id), role: 'admin' };
+      // Not added: the id is in use, or the same request, sent twice at once, got there first.
+      const twin = await this.temples.findByRequest(request.id);
+      if (twin) return { temple: twin, role: 'admin' };
+    }
+    throw AppError.conflict(`A temple already has the id "${ids[1]}".`, 'templeExists');
+  }
+
+  /** Saves what a temple's admin set in Temple settings. */
+  async update(caller: Caller, request: UpdateTempleRequest): Promise<TempleListing> {
+    const { templeId, ...details } = request;
+    const temple = await this.access.templeFor(caller, templeId, ['admin']);
+    // Only a new name needs checking, and checking loads the card's fonts.
+    if (details.name !== temple.name) await this.checkName(temple.cardTemplate, details.name);
+
+    await this.temples.update(temple.id, details);
+    const saved = { ...temple, ...details };
+    return { temple: saved, role: 'admin', logo: await this.logoOf(saved) };
+  }
+
+  /** Replaces the temple's logo with the picture its admin chose. */
+  async uploadLogo(
+    caller: Caller,
+    templeId: string | undefined,
+    image: Uint8Array,
+  ): Promise<TempleListing> {
+    const temple = await this.access.templeFor(caller, templeId, ['admin']);
+    const stored = await this.storeLogo(temple, image);
+    if (!stored) throw AppError.invalid({ logo: 'photoUnreadable' });
+    return { temple: stored.temple, role: 'admin', logo: stored.logo };
+  }
+
   /** Replaces what the temple's app shows with `features`. */
   async setFeatures(templeId: string, features: TempleFeature[]): Promise<Temple> {
     const temple = await this.existing(templeId);
@@ -93,15 +170,9 @@ export class TempleService {
 
   /** Replaces the temple's logo with `image`. Earlier logos stay in the file store. */
   async setLogo(templeId: string, image: Uint8Array): Promise<Temple> {
-    const temple = await this.existing(templeId);
-    const logo = await prepareLogo(image);
-    if (!logo) throw AppError.invalid({ logo: 'Not a picture. Send a PNG or a JPEG.' });
-
-    // A new key each time, so nothing goes on showing the old logo.
-    const logoKey = `temples/${temple.id}/logo-${randomUUID()}.png`;
-    await this.files.put(logoKey, logo, 'image/png');
-    await this.temples.setLogo(temple.id, logoKey);
-    return { ...temple, logoKey };
+    const stored = await this.storeLogo(await this.existing(templeId), image);
+    if (!stored) throw AppError.invalid({ logo: 'Not a picture. Send a PNG or a JPEG.' });
+    return stored.temple;
   }
 
   /**
@@ -121,6 +192,28 @@ export class TempleService {
     return Promise.all(
       roles.map(async ({ temple, role }) => ({ temple, role, logo: await this.logoOf(temple) })),
     );
+  }
+
+  /** Keeps `image` as the temple's logo. Nothing, and nothing kept, if it is not a picture. */
+  private async storeLogo(
+    temple: Temple,
+    image: Uint8Array,
+  ): Promise<{ temple: Temple; logo: Uint8Array } | undefined> {
+    const logo = await prepareLogo(image);
+    if (!logo) return undefined;
+
+    // A new key each time, so nothing goes on showing the old logo.
+    const logoKey = `temples/${temple.id}/logo-${randomUUID()}.png`;
+    await this.files.put(logoKey, logo, 'image/png');
+    await this.temples.setLogo(temple.id, logoKey);
+    return { temple: { ...temple, logoKey }, logo };
+  }
+
+  /** Refuses a name the card `template` cannot print, naming what is wrong with it. */
+  private async checkName(template: string, name: string): Promise<void> {
+    const problem = await this.nameProblem(template, name);
+    if (problem === 'unsupported') throw AppError.invalid({ name: 'templeNameUnsupported' });
+    if (problem === 'tooLong') throw AppError.invalid({ name: 'templeNameTooLong' });
   }
 
   /** A logo that cannot be read is left out: its temple is still listed. */

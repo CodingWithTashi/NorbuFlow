@@ -44,6 +44,13 @@ class Temple {
   /// What its app shows.
   final TempleFeatures features;
 
+  /// A line to tell it from other temples by: its web address, or failing
+  /// that what it says about itself. Null if it has neither.
+  String? get caption {
+    if (url.isNotEmpty) return url;
+    return tradition.isEmpty ? null : tradition;
+  }
+
   Temple copyWith({
     String? nameEn,
     String? nameBo,
@@ -72,6 +79,29 @@ class Temple {
   }
 }
 
+/// A temple an admin adds from the app. It starts with the standard ID card
+/// and the tabs every temple starts with.
+@immutable
+class NewTemple {
+  const NewTemple({
+    required this.id,
+    required this.name,
+    required this.description,
+    required this.timeZone,
+  });
+
+  /// Names the request, not the temple: sent again with the same id, the
+  /// temple added the first time comes back instead of a second one.
+  final String id;
+  final String name;
+
+  /// Lineage and city. May be empty.
+  final String description;
+
+  /// Where "today" is decided for its dates, e.g. `America/Toronto`.
+  final String timeZone;
+}
+
 /// A temple the signed-in person belongs to, and what they do there.
 @immutable
 class TempleMembership {
@@ -84,11 +114,11 @@ class TempleMembership {
       TempleMembership(temple: temple ?? this.temple, role: role);
 }
 
-/// Someone with access to a temple's portal.
+/// Someone with access to a temple's portal. Their [email] is who they are
+/// there: it is what they sign in with.
 @immutable
 class TeamMember {
   const TeamMember({
-    required this.id,
     required this.name,
     required this.email,
     required this.role,
@@ -96,7 +126,6 @@ class TeamMember {
     this.invitePending = false,
   });
 
-  final String id;
   final String name;
   final String email;
   final Role role;
@@ -104,7 +133,7 @@ class TeamMember {
   /// The signed-in person's own entry.
   final bool isYou;
 
-  /// Invited but has not signed in yet.
+  /// Added to the team but has not signed in yet.
   final bool invitePending;
 
   /// People cannot change their own role: an admin who demoted themselves
@@ -112,7 +141,6 @@ class TeamMember {
   bool canTakeRole(Role newRole) => !isYou || newRole == role;
 
   TeamMember copyWith({Role? role}) => TeamMember(
-    id: id,
     name: name,
     email: email,
     role: role ?? this.role,
@@ -125,25 +153,43 @@ abstract interface class TempleRepository {
   /// Temples [userId] has been invited to, with their role at each.
   Future<List<TempleMembership>> fetchMemberships(String userId);
 
+  /// Saves the details of [temple] and returns it as saved. Its logo is not
+  /// part of this: see [updateLogo]. A name the temple's ID card cannot print
+  /// fails as a `ValidationFailure` keyed `name`.
   Future<Temple> updateTemple(Temple temple);
+
+  /// Replaces the temple's logo with [image] and returns the temple with the
+  /// logo as it was kept.
+  Future<Temple> updateLogo(String templeId, Uint8List image);
+
+  /// Adds [temple], run by whoever is signed in, who must already run one.
+  Future<TempleMembership> addTemple(NewTemple temple);
 }
 
 abstract interface class TeamRepository {
   Future<List<TeamMember>> fetchTeam(String templeId);
 
-  /// Fails with `ConflictFailure(alreadyOnTeam)` if [email] is on the team.
+  /// Puts [email] on the team, which is what lets them sign in. Nothing is
+  /// sent to them. Fails with `ConflictFailure(alreadyOnTeam)` if they are on it.
   Future<TeamMember> invite(
     String templeId, {
     required String email,
     required Role role,
   });
 
-  Future<void> resendInvite(String templeId, String memberId);
+  Future<TeamMember> updateRole(String templeId, String email, Role role);
 
-  Future<TeamMember> updateRole(String templeId, String memberId, Role role);
-
-  Future<void> remove(String templeId, String memberId);
+  Future<void> remove(String templeId, String email);
 
   /// Puts back a member removed moments ago (the Undo on the toast).
   Future<void> restore(String templeId, TeamMember member);
+}
+
+/// The temple last worked in on this device, so that the app opens in it.
+abstract interface class TempleSelectionStore {
+  Future<String?> read();
+
+  Future<void> write(String templeId);
+
+  Future<void> clear();
 }

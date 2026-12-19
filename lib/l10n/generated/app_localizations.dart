@@ -500,6 +500,12 @@ abstract class AppLocalizations {
   /// **'Add a temple'**
   String get templesAdd;
 
+  /// No description provided for @templesAddBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Register another temple you run.'**
+  String get templesAddBody;
+
   /// No description provided for @templesAddLocked.
   ///
   /// In en, this message translates to:
@@ -509,8 +515,44 @@ abstract class AppLocalizations {
   /// No description provided for @templesAddLockedBody.
   ///
   /// In en, this message translates to:
-  /// **'Temples are added by NorbuFlow. Contact us to add another.'**
+  /// **'Only a Temple Admin can add a temple.'**
   String get templesAddLockedBody;
+
+  /// No description provided for @addTempleIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'You will be its Temple Admin. It starts with members and ID cards. Add its logo and its team afterwards.'**
+  String get addTempleIntro;
+
+  /// No description provided for @addTempleTimeZone.
+  ///
+  /// In en, this message translates to:
+  /// **'Time zone'**
+  String get addTempleTimeZone;
+
+  /// No description provided for @addTempleTimeZoneHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'Decides when a day begins and ends for memberships.'**
+  String get addTempleTimeZoneHelp;
+
+  /// No description provided for @addTempleTimeZoneQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Where is the temple?'**
+  String get addTempleTimeZoneQuestion;
+
+  /// No description provided for @addTempleCta.
+  ///
+  /// In en, this message translates to:
+  /// **'Add temple'**
+  String get addTempleCta;
+
+  /// No description provided for @toastTempleAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'{temple} is ready. You are its Temple Admin.'**
+  String toastTempleAdded(Object temple);
 
   /// No description provided for @templeSwitch.
   ///
@@ -3490,7 +3532,7 @@ abstract class AppLocalizations {
   /// No description provided for @teamInvitePending.
   ///
   /// In en, this message translates to:
-  /// **'Invite sent'**
+  /// **'Not signed in yet'**
   String get teamInvitePending;
 
   /// No description provided for @teamInviteCta.
@@ -3511,28 +3553,69 @@ abstract class AppLocalizations {
   /// **'What will they help with?'**
   String get teamRoleQuestion;
 
-  /// No description provided for @teamInvitePreviewLabel.
+  /// No description provided for @teamInviteNote.
   ///
   /// In en, this message translates to:
-  /// **'Email they will get'**
-  String get teamInvitePreviewLabel;
+  /// **'They can sign in with this email as soon as you add them. NorbuFlow does not email them: next you get a message to send them yourself.'**
+  String get teamInviteNote;
 
-  /// No description provided for @teamInvitePreview.
+  /// No description provided for @teamAddToTeam.
   ///
   /// In en, this message translates to:
-  /// **'Subject: You are invited to {temple}\n\nTashi Delek! {inviter} has invited you to help at {temple} as {role}.\n\nTap “Sign in” to join — no password needed. The link works for 7 days.'**
-  String teamInvitePreview(Object temple, Object inviter, Object role);
+  /// **'Add to team'**
+  String get teamAddToTeam;
 
-  /// No description provided for @teamSendInvite.
+  /// No description provided for @teamMessageTitle.
   ///
   /// In en, this message translates to:
-  /// **'Send invite'**
-  String get teamSendInvite;
+  /// **'Tell them how to sign in'**
+  String get teamMessageTitle;
+
+  /// No description provided for @teamMessageHelp.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is on the team but has not been told. Send them this message.'**
+  String teamMessageHelp(Object name);
+
+  /// No description provided for @teamMessageSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'{temple} on NorbuFlow'**
+  String teamMessageSubject(Object temple);
+
+  /// No description provided for @teamMessageBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tashi Delek! {inviter} has added you to {temple} on NorbuFlow as {role}.\n\nTo begin, install the NorbuFlow app, type {email} on the sign-in screen and tap “Email me a sign-in link”. No password is needed.'**
+  String teamMessageBody(
+    Object inviter,
+    Object temple,
+    Object role,
+    Object email,
+  );
+
+  /// No description provided for @teamMessageEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Email it to them'**
+  String get teamMessageEmail;
+
+  /// No description provided for @teamMessageShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share another way'**
+  String get teamMessageShare;
+
+  /// No description provided for @teamMessageAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Send the sign-in message again'**
+  String get teamMessageAgain;
 
   /// No description provided for @teamPersonPending.
   ///
   /// In en, this message translates to:
-  /// **'{email} · invite sent, not signed in yet'**
+  /// **'{email} · not signed in yet'**
   String teamPersonPending(Object email);
 
   /// No description provided for @teamSaveRole.
@@ -3540,12 +3623,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save role'**
   String get teamSaveRole;
-
-  /// No description provided for @teamResendInvite.
-  ///
-  /// In en, this message translates to:
-  /// **'Resend invite'**
-  String get teamResendInvite;
 
   /// No description provided for @teamSeeHome.
   ///
@@ -3564,18 +3641,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel invite'**
   String get teamCancelInvite;
-
-  /// No description provided for @toastInviteSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite sent to {email}.'**
-  String toastInviteSent(Object email);
-
-  /// No description provided for @toastInviteResent.
-  ///
-  /// In en, this message translates to:
-  /// **'Invite sent again to {email}.'**
-  String toastInviteResent(Object email);
 
   /// No description provided for @toastNoChanges.
   ///
@@ -3618,12 +3683,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cancel the invite for {name}?'**
   String teamCancelInviteTitle(Object name);
-
-  /// No description provided for @teamCancelInviteBody.
-  ///
-  /// In en, this message translates to:
-  /// **'The sign-in link we emailed them will stop working.'**
-  String get teamCancelInviteBody;
 
   /// No description provided for @teamCancelInviteYes.
   ///
@@ -4150,6 +4209,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please keep a temple name.'**
   String get validationTempleNameRequired;
+
+  /// No description provided for @validationTempleNameTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This name is too long for the ID card. Please shorten it.'**
+  String get validationTempleNameTooLong;
+
+  /// No description provided for @validationTempleNameUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Please type the name in English letters. The ID card cannot print this name.'**
+  String get validationTempleNameUnsupported;
+
+  /// No description provided for @validationTextTooLong.
+  ///
+  /// In en, this message translates to:
+  /// **'This is too long. Please shorten it.'**
+  String get validationTextTooLong;
 
   /// No description provided for @validationTempleRequired.
   ///

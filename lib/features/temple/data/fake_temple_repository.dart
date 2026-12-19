@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
+
 import '../../../core/data/fake_repository.dart';
 import '../../../core/error/app_failure.dart';
+import '../../../core/models/photo_source.dart';
 import '../../../core/theme/accent_preset.dart';
+import '../../../core/utils/formatters.dart';
 import '../domain/role.dart';
 import '../domain/temple.dart';
 
@@ -37,41 +41,43 @@ abstract final class FakeTemples {
     ),
   ];
 
+  /// Who the demo is signed in as, on the team of a temple they add.
+  static const you = TeamMember(
+    name: 'Dolma Tsering',
+    email: 'dolma@jangchub.org',
+    role: Role.admin,
+    isYou: true,
+  );
+
   static const teams = <String, List<TeamMember>>{
     jangchubId: [
       TeamMember(
-        id: 'u1',
         name: 'Dolma Tsering',
         email: 'dolma@jangchub.org',
         role: Role.admin,
         isYou: true,
       ),
       TeamMember(
-        id: 'u2',
         name: 'Geshe Lobsang Tenzin',
         email: 'geshe.lobsang@jangchub.org',
         role: Role.geshe,
       ),
       TeamMember(
-        id: 'u3',
         name: 'Karma Tsering',
         email: 'karma.treasurer@gmail.com',
         role: Role.accountant,
       ),
       TeamMember(
-        id: 'u4',
         name: 'Sonam Wangchuk',
         email: 'sonam.w@gmail.com',
         role: Role.frontDesk,
       ),
       TeamMember(
-        id: 'u5',
         name: 'Pema Lhamo',
         email: 'pema.lhamo@outlook.com',
         role: Role.coordinator,
       ),
       TeamMember(
-        id: 'u6',
         name: 'Ruth Abernathy',
         email: 'ruth.a@example.com',
         role: Role.volunteer,
@@ -80,26 +86,22 @@ abstract final class FakeTemples {
     ],
     drolmaId: [
       TeamMember(
-        id: 'w1',
         name: 'Ani Choedon',
         email: 'choedon@drolmaling.ca',
         role: Role.admin,
       ),
       TeamMember(
-        id: 'w2',
         name: 'Dolma Tsering',
         email: 'dolma@jangchub.org',
         role: Role.accountant,
         isYou: true,
       ),
       TeamMember(
-        id: 'w3',
         name: 'Lama Karma Wangdu',
         email: 'lama.karma@drolmaling.ca',
         role: Role.geshe,
       ),
       TeamMember(
-        id: 'w4',
         name: 'Tashi Dorje',
         email: 'tashi.d@gmail.com',
         role: Role.frontDesk,
@@ -116,17 +118,12 @@ final class FakeTempleRepository extends FakeRepository
     for (final temple in FakeTemples.all) temple.id: temple,
   };
 
+  /// Temples added here, by the id of the request that added each.
+  final Map<String, Temple> _added = {};
+
   @override
   Future<List<TempleMembership>> fetchMemberships(String userId) => respond(
-    () => [
-      for (final temple in _temples.values)
-        TempleMembership(
-          temple: temple,
-          role: FakeTemples.teams[temple.id]!
-              .firstWhere((member) => member.isYou)
-              .role,
-        ),
-    ],
+    () => [for (final temple in _temples.values) _membership(temple)],
   );
 
   @override
@@ -134,6 +131,44 @@ final class FakeTempleRepository extends FakeRepository
     if (!_temples.containsKey(temple.id)) throw const NotFoundFailure();
     return _temples[temple.id] = temple;
   });
+
+  @override
+  Future<Temple> updateLogo(String templeId, Uint8List image) => respond(() {
+    final temple = _temples[templeId];
+    if (temple == null) throw const NotFoundFailure();
+    return _temples[templeId] = temple.copyWith(logo: MemoryPhoto(image));
+  });
+
+  @override
+  Future<TempleMembership> addTemple(NewTemple temple) => respond(() {
+    final added = _added.putIfAbsent(temple.id, () {
+      final name = temple.name.trim();
+      return Temple(
+        id: 'added-${_added.length + 1}',
+        nameEn: name,
+        nameBo: '',
+        monogram: initialsOf(name),
+        tradition: temple.description.trim(),
+        url: '',
+        accent: AccentPreset.maroon,
+        charityRegistration: '',
+        address: '',
+        signatory: '',
+      );
+    });
+    _temples[added.id] = added;
+    return _membership(added);
+  });
+
+  /// The demo's own role at [temple]; whoever adds a temple runs it.
+  static TempleMembership _membership(Temple temple) => TempleMembership(
+    temple: temple,
+    role:
+        FakeTemples.teams[temple.id]
+            ?.firstWhere((member) => member.isYou)
+            .role ??
+        Role.admin,
+  );
 }
 
 final class FakeTeamRepository extends FakeRepository
@@ -144,11 +179,10 @@ final class FakeTeamRepository extends FakeRepository
     for (final entry in FakeTemples.teams.entries)
       entry.key: List.of(entry.value),
   };
-  int _nextId = 1;
 
-  // A temple the demo has no team for (a real one) starts with nobody.
+  // A temple the demo has no team for is one it added: its admin alone.
   List<TeamMember> _team(String templeId) =>
-      _teams.putIfAbsent(templeId, () => []);
+      _teams.putIfAbsent(templeId, () => [FakeTemples.you]);
 
   @override
   Future<List<TeamMember>> fetchTeam(String templeId) =>
@@ -166,7 +200,6 @@ final class FakeTeamRepository extends FakeRepository
       throw const ConflictFailure(reason: ConflictReason.alreadyOnTeam);
     }
     final invited = TeamMember(
-      id: 'invite-${_nextId++}',
       name: _nameFromEmail(email.trim()),
       email: email.trim(),
       role: role,
@@ -177,33 +210,27 @@ final class FakeTeamRepository extends FakeRepository
   });
 
   @override
-  Future<void> resendInvite(String templeId, String memberId) =>
-      respond(() => _indexOf(templeId, memberId));
-
-  @override
-  Future<TeamMember> updateRole(String templeId, String memberId, Role role) =>
+  Future<TeamMember> updateRole(String templeId, String email, Role role) =>
       respond(() {
         final team = _team(templeId);
-        final index = _indexOf(templeId, memberId);
+        final index = team.indexWhere((member) => member.email == email);
+        if (index < 0) throw const NotFoundFailure();
         return team[index] = team[index].copyWith(role: role);
       });
 
+  // As the backend does: taking off someone who is already gone is done.
   @override
-  Future<void> remove(String templeId, String memberId) => respond(() {
-    _team(templeId).removeAt(_indexOf(templeId, memberId));
+  Future<void> remove(String templeId, String email) => respond(() {
+    _team(templeId).removeWhere((member) => member.email == email);
   });
 
   @override
   Future<void> restore(String templeId, TeamMember member) => respond(() {
     final team = _team(templeId);
-    if (team.every((existing) => existing.id != member.id)) team.add(member);
+    if (team.every((existing) => existing.email != member.email)) {
+      team.add(member);
+    }
   });
-
-  int _indexOf(String templeId, String memberId) {
-    final index = _team(templeId).indexWhere((m) => m.id == memberId);
-    if (index < 0) throw const NotFoundFailure();
-    return index;
-  }
 
   /// `ruth.a@example.com` → `Ruth A`, until they sign in and set a name.
   static String _nameFromEmail(String email) {

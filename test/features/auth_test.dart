@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:norbu_flow/app/router/app_router.dart';
@@ -187,6 +187,10 @@ void main() {
     LoginViewModel login() => container.read(loginViewModelProvider.notifier);
     AppFailure? shownFailure() => container.read(appMessengerProvider)?.failure;
 
+    // Once, before any widget tree exists: loading fonts inside a test makes
+    // Flutter schedule a relayout frame that outlives the tree.
+    setUpAll(loadAppFonts);
+
     setUp(() {
       repository = _DrivenAuthRepository();
       container = createContainer(
@@ -244,7 +248,6 @@ void main() {
     testWidgets('shows the message under the email, and stays put', (
       tester,
     ) async {
-      await loadAppFonts();
       tester.setScreenSize(const Size(390, 844));
       repository.sendFailure = const PermissionFailure(
         reason: PermissionReason.notOnTeam,
@@ -270,7 +273,6 @@ void main() {
 
     testWidgets('lets the keyboard neither correct nor capitalise the '
         'address', (tester) async {
-      await loadAppFonts();
       tester.setScreenSize(const Size(390, 844));
       await tester.pumpApp(container);
       container.read(routerProvider).go(AppRoutes.login);
@@ -284,7 +286,6 @@ void main() {
     });
 
     testWidgets('keeps the whole message above the keyboard', (tester) async {
-      await loadAppFonts();
       tester.setScreenSize(const Size(360, 640));
       // The keyboard, as it covers the lower part of a small phone.
       tester.view.viewInsets = const FakeViewPadding(bottom: 280);

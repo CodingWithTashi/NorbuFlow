@@ -6,8 +6,9 @@ import '../error/app_failure.dart';
 /// Opens another app to get in touch with someone. Nothing is sent from
 /// here: the person writes and sends the message themselves.
 abstract interface class ContactLauncher {
-  /// Opens the device's mail app with a new message to [address].
-  Future<void> email(String address);
+  /// Opens the device's mail app with a new message to [address], already
+  /// written if a [subject] or [body] is given.
+  Future<void> email(String address, {String? subject, String? body});
 
   /// Opens a WhatsApp chat with [digits]: the country code first, no plus.
   Future<void> whatsApp(String digits);
@@ -17,8 +18,16 @@ final class DeviceContactLauncher implements ContactLauncher {
   const DeviceContactLauncher();
 
   @override
-  Future<void> email(String address) async {
-    final opened = await _open(Uri(scheme: 'mailto', path: address));
+  Future<void> email(String address, {String? subject, String? body}) async {
+    final written = {'subject': ?subject, 'body': ?body};
+    // Spelled out, not `queryParameters`: that writes a space as `+`, which
+    // a mail app shows as a plus sign.
+    final query = written.entries
+        .map((entry) => '${entry.key}=${Uri.encodeComponent(entry.value)}')
+        .join('&');
+    final opened = await _open(
+      Uri(scheme: 'mailto', path: address, query: query.isEmpty ? null : query),
+    );
     if (!opened) throw const UnavailableFailure();
   }
 

@@ -1,4 +1,6 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -13,12 +15,15 @@ import '../../../../core/widgets/decor.dart';
 import '../../../../core/widgets/selection.dart';
 import '../../domain/temple.dart';
 import '../view_models/temple_session.dart';
-import '../widgets/add_temple_locked.dart';
+import '../widgets/add_temple_tile.dart';
 
 /// Lets the person pick another temple, confirms the switch, then moves
 /// them to that temple's Home.
 Future<void> showTempleSwitcher(BuildContext context, WidgetRef ref) async {
   final l10n = context.l10n;
+  // A temple they were just added to, or a changed role, shows without a
+  // restart. The sheet opens on what is known and fills in.
+  unawaited(ref.read(templesProvider.notifier).refresh());
   final chosen = await showAppSheet<Temple>(
     context: context,
     title: l10n.templeSwitchSheetTitle,
@@ -85,7 +90,7 @@ class _TempleChoices extends ConsumerWidget {
                           height: 1.3,
                         ),
                       ),
-                      if (_caption(membership.temple) case final caption?)
+                      if (membership.temple.caption case final caption?)
                         Text(
                           caption,
                           style: type.sans(
@@ -115,14 +120,16 @@ class _TempleChoices extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 14),
-        const AddTempleLocked(radius: 16),
+        AddTempleTile(
+          radius: 16,
+          onAdd: () {
+            // Found before the sheet closes and takes this context with it.
+            final router = GoRouter.of(context);
+            Navigator.of(context).pop();
+            router.go(AppRoutes.addTemple);
+          },
+        ),
       ],
     );
-  }
-
-  /// The temple's web address, or failing that what it says about itself.
-  static String? _caption(Temple temple) {
-    if (temple.url.isNotEmpty) return temple.url;
-    return temple.tradition.isEmpty ? null : temple.tradition;
   }
 }

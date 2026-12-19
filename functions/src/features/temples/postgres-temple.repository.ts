@@ -1,9 +1,11 @@
 import type { Database, Sql } from '../../core/database';
 import type {
+  Accent,
   MembershipTerm,
   NewTemple,
   Role,
   Temple,
+  TempleDetails,
   TempleFeature,
   TempleRepository,
   TempleRole,
@@ -12,7 +14,12 @@ import type {
 interface Row {
   id: string;
   name: string;
+  name_bo: string;
   description: string;
+  address: string;
+  charity_registration: string;
+  signatory: string;
+  accent: Accent;
   time_zone: string;
   card_template: string;
   letter_template: string | null;
@@ -24,7 +31,8 @@ interface Row {
   features: TempleFeature[];
 }
 
-const columns = `t.id, t.name, t.description, t.time_zone, t.card_template, t.letter_template,
+const columns = `t.id, t.name, t.name_bo, t.description, t.address, t.charity_registration,
+                 t.signatory, t.accent, t.time_zone, t.card_template, t.letter_template,
                  t.membership_term,
                  t.membership_year_end_month, t.membership_year_end_day, t.membership_months,
                  t.logo_key,
@@ -54,12 +62,48 @@ export class PostgresTempleRepository implements TempleRepository {
     return row && templeOf(row);
   }
 
+  async findByRequest(requestId: string): Promise<Temple | undefined> {
+    const [row] = await this.database.query<Row>(
+      `select ${columns} from temples t where t.request_id = $1`,
+      [requestId],
+    );
+    return row && templeOf(row);
+  }
+
   async create(temple: NewTemple): Promise<boolean> {
     return this.database.transaction(async (tx) => {
       const added = await insertTemple(tx, temple);
-      if (added) await insertFeatures(tx, temple.id, temple.features);
-      return added;
+      if (!added) return false;
+      await insertFeatures(tx, temple.id, temple.features);
+      // With the temple, so that none is ever left with nobody to run it.
+      if (temple.addedBy) {
+        await tx.query(
+          `insert into temple_staff (temple_id, email, role, invited_by)
+           values ($1, $2, 'admin', $2)`,
+          [temple.id, temple.addedBy.email],
+        );
+      }
+      return true;
     });
+  }
+
+  async update(id: string, details: TempleDetails): Promise<void> {
+    await this.database.query(
+      `update temples
+          set name = $2, name_bo = $3, description = $4, address = $5,
+              charity_registration = $6, signatory = $7, accent = $8
+        where id = $1`,
+      [
+        id,
+        details.name,
+        details.nameBo,
+        details.description,
+        details.address,
+        details.charityRegistration,
+        details.signatory,
+        details.accent,
+      ],
+    );
   }
 
   async setLogo(id: string, logoKey: string): Promise<void> {
@@ -84,7 +128,7 @@ export class PostgresTempleRepository implements TempleRepository {
   }
 }
 
-/** False, and nothing added, if a temple already has its id. */
+/** False, and nothing added, if a temple already has its id or came of the same request. */
 async function insertTemple(tx: Sql, temple: NewTemple): Promise<boolean> {
   const term = temple.membershipTerm;
   const fixed = term.kind === 'fixedYearEnd' ? term : undefined;
@@ -92,9 +136,10 @@ async function insertTemple(tx: Sql, temple: NewTemple): Promise<boolean> {
     `insert into temples
        (id, name, description, time_zone, card_template, membership_term,
         membership_year_end_month, membership_year_end_day, membership_months,
-        member_number_next, member_number_prefix, member_number_min_digits)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-     on conflict (id) do nothing
+        member_number_next, member_number_prefix, member_number_min_digits,
+        created_by, request_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     on conflict do nothing
      returning id`,
     [
       temple.id,
@@ -109,6 +154,8 @@ async function insertTemple(tx: Sql, temple: NewTemple): Promise<boolean> {
       temple.memberNumber.next,
       temple.memberNumber.prefix,
       temple.memberNumber.minDigits,
+      temple.addedBy?.email ?? null,
+      temple.addedBy?.requestId ?? null,
     ],
   );
   return added.length > 0;
@@ -127,7 +174,12 @@ function templeOf(row: Row): Temple {
   return {
     id: row.id,
     name: row.name,
+    nameBo: row.name_bo,
     description: row.description,
+    address: row.address,
+    charityRegistration: row.charity_registration,
+    signatory: row.signatory,
+    accent: row.accent,
     timeZone: row.time_zone,
     cardTemplate: row.card_template,
     letterTemplate: row.letter_template,

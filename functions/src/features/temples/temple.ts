@@ -11,6 +11,18 @@ export const roles = [
 
 export type Role = (typeof roles)[number];
 
+/** The colours a temple's app can wear. The names are the app's `AccentPreset` values. */
+export const accents = [
+  'maroon',
+  'saffron',
+  'lapisBlue',
+  'jadeGreen',
+  'turquoise',
+  'deepGold',
+] as const;
+
+export type Accent = (typeof accents)[number];
+
 /**
  * What a temple can switch on: a tab, or a Home card. After the dot are the
  * app's `TempleTab` and `HomeAction` values. Home and More are always shown.
@@ -53,12 +65,23 @@ export type MembershipTerm =
   /** Each runs this many months from the day it is bought or renewed. */
   | { kind: 'rolling'; months: number };
 
-/** A tenant. What differs between temples is configuration on its row, not code. */
-export interface Temple {
-  id: string;
+/** What a temple's admin sets in the app's Temple settings. */
+export interface TempleDetails {
   name: string;
+  /** Its name in Tibetan. May be empty. */
+  nameBo: string;
   /** A line about the temple, such as its tradition and city. May be empty. */
   description: string;
+  address: string;
+  charityRegistration: string;
+  /** The name printed above the signature line on receipts. */
+  signatory: string;
+  accent: Accent;
+}
+
+/** A tenant. What differs between temples is configuration on its row, not code. */
+export interface Temple extends TempleDetails {
+  id: string;
   /** Where "today" is decided for the temple's dates, e.g. `America/Toronto`. */
   timeZone: string;
   /** Which card artwork and layout this temple prints. */
@@ -73,9 +96,21 @@ export interface Temple {
 }
 
 /** A temple being registered. */
-export interface NewTemple extends Omit<Temple, 'logoKey' | 'letterTemplate'> {
+export interface NewTemple {
+  id: string;
+  name: string;
+  description: string;
+  timeZone: string;
+  cardTemplate: string;
+  membershipTerm: MembershipTerm;
+  features: TempleFeature[];
   /** Membership numbers: the first to hand out, and how they are written. */
   memberNumber: { next: string; prefix: string; minDigits: number };
+  /**
+   * Added from the app: the admin who added it, who is put on its team, and
+   * the id their request carried.
+   */
+  addedBy?: { email: string; requestId: string };
 }
 
 /** A temple someone works at, and what they do there. */
@@ -90,8 +125,17 @@ export interface TempleRepository {
 
   find(id: string): Promise<Temple | undefined>;
 
-  /** Adds a temple. False, and nothing added, if one already has its id. */
+  /** The temple a request from the app added, if it added one. */
+  findByRequest(requestId: string): Promise<Temple | undefined>;
+
+  /**
+   * Adds a temple, with whoever added it as its admin. False, and nothing
+   * added, if one already has its id or came of the same request.
+   */
   create(temple: NewTemple): Promise<boolean>;
+
+  /** Replaces what the temple's admin sets with `details`. */
+  update(id: string, details: TempleDetails): Promise<void>;
 
   setLogo(id: string, logoKey: string): Promise<void>;
 

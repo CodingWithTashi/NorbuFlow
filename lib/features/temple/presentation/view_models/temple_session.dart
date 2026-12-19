@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/app_failure.dart';
@@ -20,22 +23,80 @@ class TemplesViewModel extends AsyncNotifier<List<TempleMembership>> {
     return ref.watch(templeRepositoryProvider).fetchMemberships(user.id);
   }
 
-  Future<Result<Temple>> saveTemple(Temple temple) async {
+  List<TempleMembership> get _memberships => state.value ?? const [];
+
+  /// Asks again which temples are theirs: one they were just added to, or a
+  /// changed role, then shows without restarting. What is shown stays until
+  /// the answer arrives, and stays if none does.
+  Future<void> refresh() async {
+    final user = ref.read(authViewModelProvider).user;
+    if (user == null) return;
+    final result = await runCommand(
+      ref,
+      () => ref.read(templeRepositoryProvider).fetchMemberships(user.id),
+      notify: false,
+      source: 'temple.refresh',
+    );
+    if (result case Ok(:final value) when ref.mounted) {
+      state = AsyncData(value);
+    }
+  }
+
+  /// Saves a temple's details. With [notify] off the caller shows a failure
+  /// itself, beside the field it is about.
+  Future<Result<Temple>> saveTemple(Temple temple, {bool notify = true}) async {
     final result = await runCommand(
       ref,
       () => ref.read(templeRepositoryProvider).updateTemple(temple),
+      notify: notify,
       source: 'temple.update',
     );
+    if (result case Ok(:final value) when ref.mounted) _replace(value);
+    return result;
+  }
+
+  Future<Result<Temple>> saveLogo(String templeId, Uint8List image) async {
+    final result = await runCommand(
+      ref,
+      () => ref.read(templeRepositoryProvider).updateLogo(templeId, image),
+      source: 'temple.updateLogo',
+    );
+    if (result case Ok(:final value) when ref.mounted) _replace(value);
+    return result;
+  }
+
+  /// Adds a temple, which whoever is signed in then runs. The caller shows a
+  /// failure itself, beside the field it is about.
+  Future<Result<TempleMembership>> addTemple(NewTemple temple) async {
+    final result = await runCommand(
+      ref,
+      () => ref.read(templeRepositoryProvider).addTemple(temple),
+      notify: false,
+      source: 'temple.add',
+    );
     if (result case Ok(:final value) when ref.mounted) {
-      state = AsyncData([
-        for (final membership in state.value ?? const <TempleMembership>[])
-          membership.temple.id == value.id
-              ? membership.copyWith(temple: value)
-              : membership,
-      ]);
+      // In the backend's order, by name. A request sent twice adds it once.
+      state = AsyncData(
+        [
+          for (final membership in _memberships)
+            if (membership.temple.id != value.temple.id) membership,
+          value,
+        ]..sort(
+          (a, b) => a.temple.nameEn.toLowerCase().compareTo(
+            b.temple.nameEn.toLowerCase(),
+          ),
+        ),
+      );
     }
     return result;
   }
+
+  void _replace(Temple temple) => state = AsyncData([
+    for (final membership in _memberships)
+      membership.temple.id == temple.id
+          ? membership.copyWith(temple: temple)
+          : membership,
+  ]);
 }
 
 final templesProvider =
@@ -43,16 +104,62 @@ final templesProvider =
       TemplesViewModel.new,
     );
 
-/// Which temple the person is working in. Cleared on sign-out.
+/// Whether whoever is signed in may add a temple: those who already run one.
+final canAddTempleProvider = Provider<bool>(
+  (ref) => (ref.watch(templesProvider).value ?? const []).any(
+    (membership) => membership.role.canManageTemple,
+  ),
+);
+
+/// The temple worked in when the app last ran, read from the device before
+/// the first frame. `bootstrap` overrides this with the saved value.
+final initialTempleIdProvider = Provider<String?>((ref) => null);
+
+/// Which temple the person is working in. Kept on the device, so the app
+/// opens where it was left; cleared on sign-out.
 class CurrentTempleIdViewModel extends Notifier<String?> {
+  /// The saved temple belongs to the session the device restored, not to
+  /// whoever signs in after it, so it is offered once.
+  bool _offered = false;
+
+  TempleSelectionStore get _store => ref.read(templeSelectionStoreProvider);
+
   @override
   String? build() {
-    // Rebuilding on any sign-in change resets the selection to null.
-    ref.watch(authViewModelProvider.select((auth) => auth.isSignedIn));
+    // Rebuilding on any sign-in change resets the selection.
+    final signedIn = ref.watch(
+      authViewModelProvider.select((auth) => auth.isSignedIn),
+    );
+    ref.listen(templesProvider, (_, temples) => _check(temples));
+
+    final saved = _offered ? null : ref.read(initialTempleIdProvider);
+    _offered = true;
+    if (signedIn) return saved;
+    // Whoever signs in next is asked which temple.
+    unawaited(_store.clear());
     return null;
   }
 
-  void select(String templeId) => state = templeId;
+  void select(String templeId) {
+    state = templeId;
+    unawaited(_store.write(templeId));
+  }
+
+  /// Leaves a temple that turns out not to be theirs any more, which sends
+  /// the person back to choose one.
+  void _check(AsyncValue<List<TempleMembership>> temples) {
+    final current = state;
+    if (current == null || temples.isLoading) return;
+    if (!temples.hasValue) {
+      // The list could not be loaded. The picker says why and offers to try
+      // again; the saved choice is kept for the next launch.
+      if (temples.hasError) state = null;
+      return;
+    }
+    if (temples.requireValue.any((m) => m.temple.id == current)) return;
+    state = null;
+    unawaited(_store.clear());
+  }
 }
 
 final currentTempleIdProvider =
