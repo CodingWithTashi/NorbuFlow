@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:norbu_flow/app/router/app_router.dart';
@@ -16,6 +16,7 @@ import 'package:norbu_flow/features/members/data/fake_member_repository.dart';
 import 'package:norbu_flow/features/members/data/member_repositories.dart';
 import 'package:norbu_flow/features/temple/data/fake_temple_repository.dart';
 import 'package:norbu_flow/features/temple/data/temple_repositories.dart';
+import 'package:norbu_flow/features/temple/data/temple_selection_store.dart';
 
 import '../support/test_app.dart';
 
@@ -90,6 +91,11 @@ void main() {
       expect(
         container.read(letterRepositoryProvider),
         isA<FakeLetterRepository>(),
+      );
+      // Nothing is kept on the device: the temple it picks is not remembered.
+      expect(
+        container.read(templeSelectionStoreProvider),
+        isA<MemoryTempleSelectionStore>(),
       );
     });
 

@@ -117,11 +117,17 @@ One provider owns each piece of state; everything else derives from it.
 - `currentTempleIdProvider` / `currentTempleProvider` — the temple being worked
   in. Temple-scoped providers `ref.watch(activeTempleIdProvider)`, which is
   what makes them reload on a temple switch. Do not pass temple ids around.
+  The choice is kept on the device (`TempleSelectionStore`), so the app opens
+  where it was left; it is for the session that was restored with it, never
+  for whoever signs in next, and is dropped when the temple is no longer theirs.
 - `templesProvider` — temple details (name, logo, accent). The theme follows it.
+  A saved temple, a new logo or an added temple is put into it, not fetched
+  again; opening the switcher asks afresh (`refresh`), quietly.
 - `membersProvider` — the member list. The list, ID card, check-in and reports
   all read it, so a renewal on one screen shows on all of them. A card issued
   or a member changed is handed to it (`put`), not fetched again.
-- `preferencesProvider` — language, dark mode, Simple Mode.
+- `preferencesProvider` — language, dark mode, Simple Mode. Kept on the
+  device in a real build (`DevicePreferencesRepository`).
 - `todayProvider` / `clockProvider` — never call `DateTime.now()` in a view
   model or widget.
 - Derived values are `Provider`s computed from these (e.g.
@@ -132,9 +138,9 @@ One provider owns each piece of state; everything else derives from it.
 Live, through Firebase and the `functions/` backend:
 
 - `auth`: sign-in.
-- `temple`: the temples assigned to whoever is signed in
-  (`TempleRepository.fetchMemberships`). Saving temple settings and the team
-  are not.
+- `temple`: all of it. The temples assigned to whoever is signed in, Temple
+  settings and the logo, adding a temple (`TempleRepository`), and the team
+  (`TeamRepository`).
 - `members`: the member list (`MemberRepository.fetchMembers`) and the card
   flow (`CardRepository`): preview a card, issue it to a new member, change a
   member on file, fetch the card on file. Renewals, check-ins and the Add a
@@ -166,7 +172,20 @@ To move a feature to the backend:
 
 `AppConfig.demoMode` shows the "Demo only" shortcuts that stand in for things
 the fakes cannot do (scanning a QR code; tapping the email link while sign-in
-is faked). Photos are `PhotoSource`: `MemoryPhoto`, or `NetworkPhoto` for a
+is faked). It is on only when the build is all fakes, or while the demo is open.
+
+**Browse the demo** (sign-in screen) is for anyone with no account, and for App
+Review, which cannot be given an emailed link. `AuthViewModel.enterDemo` sets
+`demoSessionProvider`, and `appConfigProvider` then becomes the build's config
+`asDemo()`: `useFirebase` off, so every repository is its fake and nothing leaves
+the device or is saved. Who is signed in follows the build, not the demo
+(`AppConfig.firebaseBuild`, read by `authRepositoryProvider`), so the Firebase
+sign-in is never swapped out; `backendProvider` selects only the fields it uses
+for the same reason. Home says so while it is open, and More offers "Leave the
+demo" in place of Sign out. Leaving clears the flag and the real build is back.
+The demo never writes to `AuthLocalStore`, so closing the app ends it.
+
+Photos are `PhotoSource`: `MemoryPhoto`, or `NetworkPhoto` for a
 member's photo on file. `PhotoImage` shows both, and keeps a fetched photo on
 the device under its file key: the signed link changes, the key does not.
 
@@ -216,6 +235,28 @@ letter is kept on the device per person and temple (`LetterDraftStore`) until
 it is issued. An issued letter never changes: its PDF, wording and page
 picture are kept by its id
 (`LetterFiles`).
+
+**A temple's team** is the list of emails that may sign in to it, each with
+a role (`TeamViewModel`). Someone's email is who they are there: there is no
+other id. Only admins invite, change roles and remove, and nobody does any of
+it to themselves, which is what keeps a temple from being left without an
+admin. Inviting adds the email at once and **sends nothing**: the app then
+hands the admin a message to send from their own mail app
+(`ContactLauncher.email`) or the share sheet (`MessageSharer`), and offers it
+again for as long as the person has not signed in.
+
+**Temple settings** (`TempleSettingsViewModel`) saves the details in one
+request and the logo in another, at once when it is picked. The backend
+checks the name against the temple's ID card and answers with the field
+(`templeNameTooLong`, `templeNameUnsupported`), which is shown under it.
+
+**Adding a temple** (`AddTempleViewModel`, `/temples/add`) is for someone who
+already runs one (`canAddTempleProvider`); everyone else sees the tile
+locked. It asks for a name, a line about the temple and its time zone, which
+starts as the device's (`homeTimeZoneProvider`, set in `bootstrap`). The
+request carries an id kept in the form's state, so a second try returns the
+temple the first one added. The screen is reachable before a temple is chosen
+(`AppRoutes.withoutTemple`), and on success the app moves into the new temple.
 
 **Phone numbers** are typed in a `PhoneField`: a country, preselected from the
 SIM (`homePhoneCountryProvider`, set in `bootstrap`), and the number inside it.
@@ -304,8 +345,10 @@ functions/assets/           # fonts/ (shared); temples/<temple id>/<document>/ a
 ```
 
 Features: `auth` (`auth-checkEmail`, `auth-startSession`), `temples` (who works where, and in
-what role: `temples-list` for the app; `temples-create`, `-setLogo`,
-`-addAdmin` and `-setFeatures` for the operator), `members` (`members-list`, `-card`, `-preview`,
+what role: `temples-list`, `-update`, `-uploadLogo`, `-add`, and for its team
+`-team`, `-invite`, `-setRole` and `-removeStaff`, for the app;
+`temples-create`, `-setLogo`, `-addAdmin` and `-setFeatures` for the
+operator), `members` (`members-list`, `-card`, `-preview`,
 `-create`, `-update`), `cards` (the renderer; it has no functions of its own),
 `letters` (`letters-list`, `-get`, `-preview`, `-create`, and its own renderer).
 
@@ -341,9 +384,24 @@ what role: `temples-list` for the app; `temples-create`, `-setLogo`,
   one typed by hand is used as it is and skipped when the count reaches it.
   Whoever writes a number locks the temple's row first. A number that is
   taken is an answer (`{ taken }`), not an error: the caller decides.
-- **Sign-in is for added emails only.** `temples-addAdmin` puts an email on
-  a temple's team and gives it a Firebase Authentication account. Nothing is
-  emailed: the person asks for a link in the app.
+- **Sign-in is for added emails only.** `temples-addAdmin`, and an admin's
+  `temples-invite`, put an email on a temple's team and give it a Firebase
+  Authentication account. Nothing is emailed: the person asks for a link in
+  the app.
+- **A team is changed one request at a time.** `TeamRepository.change` locks
+  the temple's row, and the service reads the caller's role again under it:
+  two admins demoting each other at the same moment leave one of them an
+  admin. Nobody changes or removes themselves (`ownRole`), and removing
+  someone who is already gone is done, not an error.
+- **A temple added from the app** (`temples-add`) is for an admin of some
+  temple, who becomes its admin in the same transaction. Its `id` names the
+  request (`temples.request_id`): sent again, the same temple comes back. The
+  temple's own id is made from its name, and a second temple of the same
+  name gets a suffix from the request id, so a name is never "taken".
+- **The app's requests about a temple** have schemas of their own
+  (`temple-settings.input.ts`, `team.input.ts`), whose messages are
+  `ValidationIssue` names; `temples.input.ts` is the operator's, in words.
+  Typed lines are tidied, not refused: a line break becomes a space.
 - **What a temple shows** is its rows in `temple_features` (`tab.members`,
   `home.addMember`), sent with `temples-list` and set with
   `temples-setFeatures`. Home and More are always shown; a Home card needs

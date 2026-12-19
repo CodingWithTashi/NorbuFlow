@@ -46,6 +46,15 @@ enum ValidationIssue {
   sponsorRequired,
   templeNameRequired,
 
+  /// Does not fit on the temple's printed card.
+  templeNameTooLong,
+
+  /// Has letters the card's typeface cannot print.
+  templeNameUnsupported,
+
+  /// A line of a temple's details that is longer than there is room for.
+  textTooLong,
+
   /// The person works at several temples and the request named none.
   templeRequired,
   addressRequired,

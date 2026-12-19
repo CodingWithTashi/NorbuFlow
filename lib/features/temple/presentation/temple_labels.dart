@@ -36,3 +36,7 @@ extension AccentLabels on AccentPreset {
     AccentPreset.deepGold => l10n.accentDeepGold,
   };
 }
+
+/// `America/New_York` → `New York`: the city a time zone is named after,
+/// which is what people know theirs by.
+String timeZoneCity(String zone) => zone.split('/').last.replaceAll('_', ' ');

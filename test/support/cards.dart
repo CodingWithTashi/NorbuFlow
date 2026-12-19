@@ -5,6 +5,7 @@ import 'package:norbu_flow/core/error/app_failure.dart';
 import 'package:norbu_flow/core/services/contact_launcher.dart';
 import 'package:norbu_flow/core/services/document_printer.dart';
 import 'package:norbu_flow/core/services/file_cache.dart';
+import 'package:norbu_flow/core/services/message_sharer.dart';
 import 'package:norbu_flow/core/services/photo_picker.dart';
 
 /// A one-pixel PNG for each side of a card: enough for a screen to show.
@@ -71,18 +72,34 @@ class MemoryFileCache implements FileCache {
 class RecordingLauncher implements ContactLauncher {
   final emailed = <String>[];
   final messaged = <String>[];
+
+  /// What each message to [emailed] already said, if it said anything.
+  final written = <({String? subject, String? body})>[];
   AppFailure? failWith;
 
   @override
-  Future<void> email(String address) async {
+  Future<void> email(String address, {String? subject, String? body}) async {
     if (failWith case final failure?) throw failure;
     emailed.add(address);
+    written.add((subject: subject, body: body));
   }
 
   @override
   Future<void> whatsApp(String digits) async {
     if (failWith case final failure?) throw failure;
     messaged.add(digits);
+  }
+}
+
+/// Stands in for the share sheet: notes what was handed to it.
+class RecordingSharer implements MessageSharer {
+  final shared = <({String text, String? subject})>[];
+  AppFailure? failWith;
+
+  @override
+  Future<void> share(String text, {String? subject}) async {
+    if (failWith case final failure?) throw failure;
+    shared.add((text: text, subject: subject));
   }
 }
 

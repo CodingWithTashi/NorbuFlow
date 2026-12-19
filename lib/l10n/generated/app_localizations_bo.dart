@@ -232,11 +232,35 @@ class AppLocalizationsBo extends AppLocalizations {
   String get templesAdd => 'Add a temple';
 
   @override
+  String get templesAddBody => 'Register another temple you run.';
+
+  @override
   String get templesAddLocked => 'Locked';
 
   @override
-  String get templesAddLockedBody =>
-      'Temples are added by NorbuFlow. Contact us to add another.';
+  String get templesAddLockedBody => 'Only a Temple Admin can add a temple.';
+
+  @override
+  String get addTempleIntro =>
+      'You will be its Temple Admin. It starts with members and ID cards. Add its logo and its team afterwards.';
+
+  @override
+  String get addTempleTimeZone => 'Time zone';
+
+  @override
+  String get addTempleTimeZoneHelp =>
+      'Decides when a day begins and ends for memberships.';
+
+  @override
+  String get addTempleTimeZoneQuestion => 'Where is the temple?';
+
+  @override
+  String get addTempleCta => 'Add temple';
+
+  @override
+  String toastTempleAdded(Object temple) {
+    return '$temple is ready. You are its Temple Admin.';
+  }
 
   @override
   String get templeSwitch => 'བརྗེ་བ།';
@@ -1967,7 +1991,7 @@ class AppLocalizationsBo extends AppLocalizations {
   }
 
   @override
-  String get teamInvitePending => 'Invite sent';
+  String get teamInvitePending => 'Not signed in yet';
 
   @override
   String get teamInviteCta => 'Invite someone';
@@ -1979,26 +2003,51 @@ class AppLocalizationsBo extends AppLocalizations {
   String get teamRoleQuestion => 'What will they help with?';
 
   @override
-  String get teamInvitePreviewLabel => 'Email they will get';
+  String get teamInviteNote =>
+      'They can sign in with this email as soon as you add them. NorbuFlow does not email them: next you get a message to send them yourself.';
 
   @override
-  String teamInvitePreview(Object temple, Object inviter, Object role) {
-    return 'Subject: You are invited to $temple\n\nTashi Delek! $inviter has invited you to help at $temple as $role.\n\nTap “Sign in” to join — no password needed. The link works for 7 days.';
+  String get teamAddToTeam => 'Add to team';
+
+  @override
+  String get teamMessageTitle => 'Tell them how to sign in';
+
+  @override
+  String teamMessageHelp(Object name) {
+    return '$name is on the team but has not been told. Send them this message.';
   }
 
   @override
-  String get teamSendInvite => 'Send invite';
+  String teamMessageSubject(Object temple) {
+    return '$temple on NorbuFlow';
+  }
+
+  @override
+  String teamMessageBody(
+    Object inviter,
+    Object temple,
+    Object role,
+    Object email,
+  ) {
+    return 'Tashi Delek! $inviter has added you to $temple on NorbuFlow as $role.\n\nTo begin, install the NorbuFlow app, type $email on the sign-in screen and tap “Email me a sign-in link”. No password is needed.';
+  }
+
+  @override
+  String get teamMessageEmail => 'Email it to them';
+
+  @override
+  String get teamMessageShare => 'Share another way';
+
+  @override
+  String get teamMessageAgain => 'Send the sign-in message again';
 
   @override
   String teamPersonPending(Object email) {
-    return '$email · invite sent, not signed in yet';
+    return '$email · not signed in yet';
   }
 
   @override
   String get teamSaveRole => 'Save role';
-
-  @override
-  String get teamResendInvite => 'Resend invite';
 
   @override
   String get teamSeeHome => 'See their home screen';
@@ -2008,16 +2057,6 @@ class AppLocalizationsBo extends AppLocalizations {
 
   @override
   String get teamCancelInvite => 'Cancel invite';
-
-  @override
-  String toastInviteSent(Object email) {
-    return 'Invite sent to $email.';
-  }
-
-  @override
-  String toastInviteResent(Object email) {
-    return 'Invite sent again to $email.';
-  }
 
   @override
   String get toastNoChanges => 'No changes.';
@@ -2049,10 +2088,6 @@ class AppLocalizationsBo extends AppLocalizations {
   String teamCancelInviteTitle(Object name) {
     return 'Cancel the invite for $name?';
   }
-
-  @override
-  String get teamCancelInviteBody =>
-      'The sign-in link we emailed them will stop working.';
 
   @override
   String get teamCancelInviteYes => 'Yes, cancel invite';
@@ -2377,6 +2412,17 @@ class AppLocalizationsBo extends AppLocalizations {
 
   @override
   String get validationTempleNameRequired => 'Please keep a temple name.';
+
+  @override
+  String get validationTempleNameTooLong =>
+      'This name is too long for the ID card. Please shorten it.';
+
+  @override
+  String get validationTempleNameUnsupported =>
+      'Please type the name in English letters. The ID card cannot print this name.';
+
+  @override
+  String get validationTextTooLong => 'This is too long. Please shorten it.';
 
   @override
   String get validationTempleRequired =>

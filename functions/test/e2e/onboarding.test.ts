@@ -125,7 +125,12 @@ describe('the admin’s first day', () => {
       {
         id: templeId,
         name: 'Drolma Ling Centre',
+        nameBo: '',
         description: 'Kagyu tradition · Vancouver',
+        address: '',
+        charityRegistration: '',
+        signatory: '',
+        accent: 'maroon',
         role: 'admin',
         logo: expect.any(String),
         features: ['home.addMember', 'home.volunteers', 'tab.calendar', 'tab.members'],

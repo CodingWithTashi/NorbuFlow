@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/app_failure.dart';
@@ -7,6 +7,7 @@ import '../../../../core/feedback/app_messenger.dart';
 import '../../../../core/feedback/dialogs.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/app_icon.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/buttons.dart';
 import '../../../../core/widgets/selection.dart';
@@ -39,6 +40,11 @@ final class RemoveMember extends TeamMemberAction {
   const RemoveMember();
 }
 
+/// Show the message that tells them how to sign in, to send it again.
+final class SendInviteMessage extends TeamMemberAction {
+  const SendInviteMessage();
+}
+
 Future<TeamMemberAction?> showTeamMemberSheet(
   BuildContext context,
   TeamMember member,
@@ -57,6 +63,16 @@ Future<TeamMember?> showInviteSheet(BuildContext context) {
     context: context,
     title: context.l10n.teamInviteCta,
     builder: (_) => const _InviteSheet(),
+  );
+}
+
+/// The message that tells [member] they are on the team and how to sign in,
+/// for the admin to send: nothing reaches them otherwise.
+Future<void> showInviteMessageSheet(BuildContext context, TeamMember member) {
+  return showAppSheet<void>(
+    context: context,
+    title: context.l10n.teamMessageTitle,
+    builder: (_) => _InviteMessageSheet(member: member),
   );
 }
 
@@ -139,9 +155,7 @@ class _MemberSheetState extends ConsumerState<_MemberSheet> {
         _RolePicker(selected: _role, onChanged: _pick),
         const SizedBox(height: 6),
         PrimaryButton(
-          label: member.invitePending
-              ? l10n.teamResendInvite
-              : l10n.teamSaveRole,
+          label: l10n.teamSaveRole,
           onPressed: () => _close(SaveRole(_role)),
         ),
         const SizedBox(height: 14),
@@ -149,6 +163,14 @@ class _MemberSheetState extends ConsumerState<_MemberSheet> {
           label: l10n.teamSeeHome,
           onPressed: () => _close(PreviewRole(_role)),
         ),
+        if (member.invitePending) ...[
+          const SizedBox(height: 14),
+          SecondaryButton(
+            label: l10n.teamMessageAgain,
+            icon: AppIcons.share,
+            onPressed: () => _close(const SendInviteMessage()),
+          ),
+        ],
         if (!member.isYou)
           LinkButton(
             label: member.invitePending
@@ -174,15 +196,9 @@ class _InviteSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
-    final type = context.type;
     final l10n = context.l10n;
     final state = ref.watch(inviteViewModelProvider);
     final viewModel = ref.read(inviteViewModelProvider.notifier);
-    final temple = ref.watch(currentTempleProvider);
-    final inviter = ref.watch(
-      authViewModelProvider.select((auth) => auth.user?.displayName ?? ''),
-    );
 
     Future<void> submit() async {
       final invited = await viewModel.submit();
@@ -209,7 +225,62 @@ class _InviteSheet extends ConsumerWidget {
         const SizedBox(height: 14),
         _RolePicker(selected: state.role, onChanged: viewModel.setRole),
         const SizedBox(height: 6),
-        Text(l10n.teamInvitePreviewLabel, style: type.sectionTitle),
+        Text(
+          l10n.teamInviteNote,
+          style: context.type.sans(
+            16,
+            color: context.colors.inkMuted,
+            height: 1.5,
+          ),
+        ),
+        const SizedBox(height: 14),
+        PrimaryButton(
+          label: l10n.teamAddToTeam,
+          onPressed: submit,
+          busy: state.submitting,
+        ),
+        LinkButton(
+          label: l10n.commonCancel,
+          minHeight: 52,
+          expand: true,
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
+}
+
+class _InviteMessageSheet extends ConsumerWidget {
+  const _InviteMessageSheet({required this.member});
+
+  final TeamMember member;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = context.colors;
+    final type = context.type;
+    final l10n = context.l10n;
+    final viewModel = ref.read(teamProvider.notifier);
+    final temple = ref.watch(currentTempleProvider)?.nameEn ?? '';
+    final inviter = ref.watch(
+      authViewModelProvider.select((auth) => auth.user?.displayName ?? ''),
+    );
+    final subject = l10n.teamMessageSubject(temple);
+    final body = l10n.teamMessageBody(
+      inviter,
+      temple,
+      member.role.label(l10n),
+      member.email,
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.teamMessageHelp(member.name),
+          style: type.sans(16, color: colors.inkMuted, height: 1.5),
+        ),
         const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -219,22 +290,25 @@ class _InviteSheet extends ConsumerWidget {
             border: Border.all(color: colors.line),
           ),
           child: Text(
-            l10n.teamInvitePreview(
-              temple?.nameEn ?? '',
-              inviter,
-              state.role.label(l10n),
-            ),
+            body,
             style: type.sans(16, color: AppPalette.paperInk, height: 1.6),
           ),
         ),
         const SizedBox(height: 14),
         PrimaryButton(
-          label: l10n.teamSendInvite,
-          onPressed: submit,
-          busy: state.submitting,
+          label: l10n.teamMessageEmail,
+          icon: AppIcons.mail,
+          onPressed: () =>
+              viewModel.emailInvite(member, subject: subject, body: body),
+        ),
+        const SizedBox(height: 14),
+        SecondaryButton(
+          label: l10n.teamMessageShare,
+          icon: AppIcons.share,
+          onPressed: () => viewModel.shareInvite(subject: subject, body: body),
         ),
         LinkButton(
-          label: l10n.commonCancel,
+          label: l10n.commonDone,
           minHeight: 52,
           expand: true,
           onPressed: () => Navigator.of(context).pop(),

@@ -66,6 +66,10 @@ String validationText(AppLocalizations l10n, ValidationIssue issue) {
     ValidationIssue.contactIncomplete => l10n.validationContactIncomplete,
     ValidationIssue.sponsorRequired => l10n.validationSponsorRequired,
     ValidationIssue.templeNameRequired => l10n.validationTempleNameRequired,
+    ValidationIssue.templeNameTooLong => l10n.validationTempleNameTooLong,
+    ValidationIssue.templeNameUnsupported =>
+      l10n.validationTempleNameUnsupported,
+    ValidationIssue.textTooLong => l10n.validationTextTooLong,
     ValidationIssue.templeRequired => l10n.validationTempleRequired,
     ValidationIssue.addressRequired => l10n.validationAddressRequired,
     ValidationIssue.alreadyOnTeam => l10n.failureAlreadyOnTeam,

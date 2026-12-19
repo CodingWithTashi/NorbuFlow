@@ -1,6 +1,6 @@
 import type { Caller } from '../../core/caller';
+import { displayNameFromEmail } from '../../core/display-name';
 import type { TempleAccess } from '../temples';
-import { displayNameFromEmail } from './display-name';
 import type { User, UserRepository } from './user';
 
 /** Sign-in rules. Knows nothing about HTTP, Firebase or the database. */

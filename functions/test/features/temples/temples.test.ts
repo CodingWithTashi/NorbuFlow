@@ -13,6 +13,11 @@ import type { Accounts } from '../../../src/features/temples/accounts';
 import { PostgresTempleRepository } from '../../../src/features/temples/postgres-temple.repository';
 import { TempleAccess } from '../../../src/features/temples/temple-access';
 import {
+  addTempleInput,
+  updateTempleInput,
+  uploadLogoInput,
+} from '../../../src/features/temples/temple-settings.input';
+import {
   newTempleInput,
   templeAdminInput,
   templeFeaturesInput,
@@ -22,12 +27,14 @@ import {
   idFromName,
   type NewTempleRequest,
   TempleService,
+  type UpdateTempleRequest,
 } from '../../../src/features/temples/temples.service';
 import { addToTeam, freshDatabase, loseling } from '../../support/database';
 import { textOn } from '../../support/pdf';
 import { photo } from '../../support/photos';
 
 const lama = { uid: 'uid-lama', email: 'lama.karma@drolmaling.ca' };
+const frontDesk = { uid: 'uid-desk', email: 'sonam@drolmaling.ca' };
 
 /** Notes who was given an account, in place of Firebase Authentication. */
 class RecordingAccounts implements Accounts {
@@ -78,7 +85,12 @@ describe('temples', () => {
       expect(temple).toEqual({
         id: 'drolma-ling-centre',
         name: 'Drolma Ling Centre',
+        nameBo: '',
         description: 'Kagyu tradition · Vancouver',
+        address: '',
+        charityRegistration: '',
+        signatory: '',
+        accent: 'maroon',
         timeZone: 'America/Vancouver',
         cardTemplate: 'standard',
         letterTemplate: null,
@@ -259,6 +271,279 @@ describe('temples', () => {
         kind: 'notFound',
       });
       expect(files.files.size).toBe(0);
+    });
+  });
+
+  describe('its settings, saved by its admin', () => {
+    const settings = (changes: Partial<UpdateTempleRequest> = {}): UpdateTempleRequest => ({
+      templeId: 'drolma-ling-centre',
+      name: 'Drolma Ling Centre',
+      nameBo: 'སྒྲོལ་མ་གླིང་།',
+      description: 'Kagyu tradition · Vancouver',
+      address: '88 East 10th Ave, Vancouver BC V5T 1Z8',
+      charityRegistration: '10457 2286 RR0001',
+      signatory: 'Lama Karma Wangdu',
+      accent: 'lapisBlue',
+      ...changes,
+    });
+
+    beforeEach(async () => {
+      await temples.create(drolmaLing());
+      await temples.addAdmin('drolma-ling-centre', lama.email);
+    });
+
+    it('are kept, and are what the temple list then shows', async () => {
+      const saved = await temples.update(lama, settings());
+
+      const { templeId, ...details } = settings();
+      expect(saved).toMatchObject({ temple: { id: templeId, ...details }, role: 'admin' });
+      expect(await temples.templesOf(lama)).toEqual([saved]);
+    });
+
+    it('come back with the logo the temple has', async () => {
+      const withLogo = await temples.setLogo('drolma-ling-centre', await photo(64, 64));
+
+      const saved = await temples.update(lama, settings());
+
+      expect(saved.logo).toEqual(files.files.get(withLogo.logoKey!)!.bytes);
+    });
+
+    it('change the name its next card prints', async () => {
+      await temples.update(lama, settings({ name: 'Drolma Ling Vancouver' }));
+      const members = new MemberService(
+        access,
+        new PostgresMemberRepository(database),
+        files,
+        cardRenderer,
+        () => new Date('2026-10-01T18:00:00Z'),
+      );
+
+      const added = await members.create(lama, {
+        id: randomUUID(),
+        name: 'Yeshi Lhamo',
+        photo: await photo(600, 800),
+      });
+
+      if ('taken' in added) throw new Error('The first number cannot be taken.');
+      expect((await textOn(added.pdf, 1))[0]?.text).toBe('Drolma Ling Vancouver');
+    });
+
+    it('refuse a new name the standard card cannot print, and keep the old one', async () => {
+      await expect(
+        temples.update(lama, settings({ name: 'སྒྲོལ་མ་གླིང་།' })),
+      ).rejects.toMatchObject({
+        kind: 'invalid',
+        details: { fields: { name: 'templeNameUnsupported' } },
+      });
+      await expect(
+        temples.update(
+          lama,
+          settings({
+            name: 'The Jangchub Choling Tibetan Buddhist Meditation and Cultural Centre of Ontario',
+          }),
+        ),
+      ).rejects.toMatchObject({
+        kind: 'invalid',
+        details: { fields: { name: 'templeNameTooLong' } },
+      });
+      expect((await repository.find('drolma-ling-centre'))?.name).toBe('Drolma Ling Centre');
+    });
+
+    it('take any name for a temple whose card has its name in the artwork', async () => {
+      await temples.addAdmin(loseling, lama.email);
+
+      const saved = await temples.update(
+        lama,
+        settings({ templeId: loseling, name: 'འབྲས་སྤུངས་བློ་གསལ་གླིང་།' }),
+      );
+
+      expect(saved.temple.name).toBe('འབྲས་སྤུངས་བློ་གསལ་གླིང་།');
+    });
+
+    it('are for one temple only', async () => {
+      await temples.addAdmin(loseling, lama.email);
+
+      await temples.update(lama, settings());
+
+      expect(await repository.find(loseling)).toMatchObject({
+        name: 'Drepung Loseling Canada',
+        address: '',
+        accent: 'maroon',
+      });
+    });
+
+    it('are the admin’s to change, nobody else’s', async () => {
+      await addToTeam(database, frontDesk.email, 'frontDesk', 'drolma-ling-centre');
+
+      await expect(temples.update(frontDesk, settings())).rejects.toMatchObject({
+        kind: 'permissionDenied',
+      });
+      await expect(
+        temples.update({ uid: 'uid-other', email: 'stranger@example.org' }, settings()),
+      ).rejects.toMatchObject({ kind: 'permissionDenied', details: { reason: 'notOnTeam' } });
+      expect((await repository.find('drolma-ling-centre'))?.address).toBe('');
+    });
+  });
+
+  describe('a logo its admin chose', () => {
+    beforeEach(async () => {
+      await temples.create(drolmaLing());
+      await temples.addAdmin('drolma-ling-centre', lama.email);
+    });
+
+    it('is kept as the operator’s would be, and sent back as it is kept', async () => {
+      const saved = await temples.uploadLogo(lama, 'drolma-ling-centre', await photo(1600, 1200));
+
+      expect(saved.role).toBe('admin');
+      expect(saved.temple.logoKey).toMatch(
+        /^temples\/drolma-ling-centre\/logo-[0-9a-f-]{36}\.png$/,
+      );
+      expect(await sharp(saved.logo!).metadata()).toMatchObject({ format: 'png', width: 512 });
+      expect(saved.logo).toEqual(files.files.get(saved.temple.logoKey!)!.bytes);
+      expect((await repository.find('drolma-ling-centre'))?.logoKey).toBe(saved.temple.logoKey);
+    });
+
+    it('must be a picture, said in the app’s own terms', async () => {
+      await expect(
+        temples.uploadLogo(lama, 'drolma-ling-centre', Buffer.from('%PDF-1.4 not a picture')),
+      ).rejects.toMatchObject({
+        kind: 'invalid',
+        details: { fields: { logo: 'photoUnreadable' } },
+      });
+      expect(files.files.size).toBe(0);
+    });
+
+    it('is the admin’s to change, nobody else’s', async () => {
+      await addToTeam(database, frontDesk.email, 'frontDesk', 'drolma-ling-centre');
+
+      await expect(
+        temples.uploadLogo(frontDesk, 'drolma-ling-centre', await photo(64, 64)),
+      ).rejects.toMatchObject({ kind: 'permissionDenied' });
+      expect(files.files.size).toBe(0);
+    });
+  });
+
+  describe('one an admin adds from the app', () => {
+    const request = (changes: Record<string, string> = {}) => ({
+      id: randomUUID(),
+      name: 'Drolma Ling Centre',
+      description: 'Kagyu tradition · Vancouver',
+      timeZone: 'America/Vancouver',
+      ...changes,
+    });
+
+    beforeEach(async () => addToTeam(database, lama.email, 'admin'));
+
+    it('is theirs to run, and starts where every temple does', async () => {
+      const sent = request();
+
+      const added = await temples.register(lama, sent);
+
+      expect(added).toEqual({
+        role: 'admin',
+        temple: {
+          id: 'drolma-ling-centre',
+          name: 'Drolma Ling Centre',
+          nameBo: '',
+          description: 'Kagyu tradition · Vancouver',
+          address: '',
+          charityRegistration: '',
+          signatory: '',
+          accent: 'maroon',
+          timeZone: 'America/Vancouver',
+          cardTemplate: 'standard',
+          letterTemplate: null,
+          membershipTerm: { kind: 'rolling', months: 12 },
+          logoKey: null,
+          features: ['home.addMember', 'tab.members'],
+        },
+      });
+      expect(await team('drolma-ling-centre')).toEqual([{ email: lama.email, role: 'admin' }]);
+      const [saved] = await database.query(
+        `select created_by, request_id::text from temples where id = 'drolma-ling-centre'`,
+      );
+      expect(saved).toEqual({ created_by: lama.email, request_id: sent.id });
+    });
+
+    it('is listed with their others straight away', async () => {
+      await temples.register(lama, request());
+
+      const listed = await temples.templesOf(lama);
+
+      expect(listed.map(({ temple, role }) => [temple.id, role])).toEqual([
+        [loseling, 'admin'],
+        ['drolma-ling-centre', 'admin'],
+      ]);
+    });
+
+    it('is added once, however often the request is sent', async () => {
+      const sent = request();
+
+      const first = await temples.register(lama, sent);
+      const again = await temples.register(lama, { ...sent, description: 'Sent again' });
+
+      expect(again).toEqual(first);
+      expect(await database.query(`select id from temples`)).toHaveLength(2);
+    });
+
+    it('is added once when the same request arrives twice at the same moment', async () => {
+      const sent = request();
+
+      const [one, other] = await Promise.all([
+        temples.register(lama, sent),
+        temples.register(lama, sent),
+      ]);
+
+      expect(other).toEqual(one);
+      expect(await database.query(`select id from temples`)).toHaveLength(2);
+    });
+
+    it('may share its name with another temple, under an id of its own', async () => {
+      await temples.register(lama, request());
+      const second = request({ description: 'Kagyu tradition · Calgary' });
+
+      const added = await temples.register(lama, second);
+
+      expect(added.temple.id).toBe(`drolma-ling-centre-${second.id.slice(0, 8)}`);
+      expect(added.temple.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(await database.query(`select id from temples`)).toHaveLength(3);
+    });
+
+    it('keeps the id of a second temple within sixty characters, however long the name', async () => {
+      // A card that prints any name: only the id is in question here.
+      const anyName = new TempleService(repository, access, files, accounts, async () => undefined);
+      const name = `${'Jangchub '.repeat(6)}Choling Centre`;
+      const first = await anyName.register(lama, request({ name }));
+      const second = request({ name });
+
+      const added = await anyName.register(lama, second);
+
+      expect(first.temple.id).toHaveLength(60);
+      expect(added.temple.id).toHaveLength(60);
+      expect(added.temple.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+      expect(added.temple.id.endsWith(`-${second.id.slice(0, 8)}`)).toBe(true);
+    });
+
+    it('needs a name the standard card can print', async () => {
+      await expect(
+        temples.register(lama, request({ name: 'སྒྲོལ་མ་གླིང་།' })),
+      ).rejects.toMatchObject({
+        kind: 'invalid',
+        details: { fields: { name: 'templeNameUnsupported' } },
+      });
+      expect(await database.query(`select id from temples`)).toHaveLength(1);
+    });
+
+    it('is not for someone who runs no temple', async () => {
+      await addToTeam(database, frontDesk.email, 'frontDesk');
+
+      await expect(temples.register(frontDesk, request())).rejects.toMatchObject({
+        kind: 'permissionDenied',
+      });
+      await expect(
+        temples.register({ uid: 'uid-other', email: 'stranger@example.org' }, request()),
+      ).rejects.toMatchObject({ kind: 'permissionDenied', details: { reason: 'notOnTeam' } });
+      expect(await database.query(`select id from temples`)).toHaveLength(1);
     });
   });
 
@@ -551,6 +836,93 @@ describe('what the temple functions accept', () => {
         /^One of: tab\.members, tab\.offerings, .*home\.myCard\.$/,
       );
     }
+  });
+
+  it('takes Temple settings from the app, each line tidied, and names what is wrong', () => {
+    const sent = {
+      templeId: 'drolma-ling-centre',
+      name: '  Drolma  Ling\nCentre ',
+      nameBo: 'སྒྲོལ་མ་གླིང་།',
+      description: 'Kagyu tradition · Vancouver',
+      address: '88 East 10th Ave,\nVancouver BC',
+      charityRegistration: '10457 2286 RR0001',
+      signatory: 'Lama Karma Wangdu',
+      accent: 'jadeGreen',
+    };
+
+    expect(parseInput(updateTempleInput, sent)).toEqual({
+      ...sent,
+      name: 'Drolma Ling Centre',
+      address: '88 East 10th Ave, Vancouver BC',
+    });
+    // What is left out is saved empty; one temple needs no id.
+    expect(parseInput(updateTempleInput, { name: 'Drolma Ling Centre', accent: 'maroon' })).toEqual(
+      {
+        name: 'Drolma Ling Centre',
+        nameBo: '',
+        description: '',
+        address: '',
+        charityRegistration: '',
+        signatory: '',
+        accent: 'maroon',
+      },
+    );
+
+    const said = (changes: Record<string, unknown>) => {
+      try {
+        parseInput(updateTempleInput, { ...sent, ...changes });
+      } catch (error) {
+        return (error as { details: { fields: object } }).details.fields;
+      }
+      return {};
+    };
+    expect(said({ name: ' \n ' })).toEqual({ name: 'templeNameRequired' });
+    expect(said({ name: undefined })).toEqual({ name: 'templeNameRequired' });
+    expect(said({ name: 'x'.repeat(81) })).toEqual({ name: 'templeNameTooLong' });
+    expect(said({ address: 'x'.repeat(201) })).toEqual({ address: 'textTooLong' });
+    expect(said({ templeId: '' })).toEqual({ templeId: 'templeRequired' });
+    expect(Object.keys(said({ accent: 'pink' }))).toEqual(['accent']);
+  });
+
+  it('takes a logo from the app as base64, up to 5 MB', () => {
+    const logo = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString('base64');
+
+    expect(parseInput(uploadLogoInput, { templeId: 'drolma-ling', logo })).toEqual({
+      templeId: 'drolma-ling',
+      logo,
+    });
+    const said = (sent: unknown) => {
+      try {
+        parseInput(uploadLogoInput, sent);
+      } catch (error) {
+        return (error as { details: { fields: object } }).details.fields;
+      }
+      return {};
+    };
+    expect(said({})).toEqual({ logo: 'photoRequired' });
+    expect(said({ logo: '' })).toEqual({ logo: 'photoRequired' });
+    expect(said({ logo: 'not base64!' })).toEqual({ logo: 'photoUnreadable' });
+    const tooLarge = Buffer.alloc(5 * 1024 * 1024 + 3).toString('base64');
+    expect(said({ logo: tooLarge })).toEqual({ logo: 'photoUnreadable' });
+  });
+
+  it('takes a temple added from the app: an id, a name and a time zone', () => {
+    const id = randomUUID();
+
+    expect(
+      parseInput(addTempleInput, { id, name: ' Drolma Ling Centre ', timeZone: 'America/Toronto' }),
+    ).toEqual({ id, name: 'Drolma Ling Centre', description: '', timeZone: 'America/Toronto' });
+    expect(refusedBy(addTempleInput, { id, name: 'Drolma Ling Centre' })).toEqual(['timeZone']);
+    expect(
+      refusedBy(addTempleInput, { id, name: 'Drolma Ling Centre', timeZone: 'Toronto' }),
+    ).toEqual(['timeZone']);
+    expect(
+      refusedBy(addTempleInput, {
+        id: 'drolma-ling',
+        name: '',
+        timeZone: 'America/Toronto',
+      }),
+    ).toEqual(['id', 'name']);
   });
 
   it('takes an admin’s email however it is capitalised, but not half an address', () => {

@@ -57,6 +57,25 @@ void main() {
       expect(device.modes, [PreferredLaunchMode.externalApplication]);
     });
 
+    test('email can arrive already written: spaces stay spaces and line '
+        'breaks stay line breaks', () async {
+      await launcher.email(
+        'sonam.w@example.org',
+        subject: 'Jangchub Choling on NorbuFlow',
+        body: 'Tashi Delek!\n\nType sonam.w@example.org & tap “Email me”.',
+      );
+
+      final link = Uri.parse(device.opened.single);
+      expect(link.scheme, 'mailto');
+      expect(link.path, 'sonam.w@example.org');
+      // `+` would reach the mail app as a plus sign.
+      expect(device.opened.single, isNot(contains('+')));
+      expect(link.queryParameters, {
+        'subject': 'Jangchub Choling on NorbuFlow',
+        'body': 'Tashi Delek!\n\nType sonam.w@example.org & tap “Email me”.',
+      });
+    });
+
     test('says so when nothing on the device can open it', () async {
       device.without.addAll(['mailto', 'whatsapp', 'https']);
 

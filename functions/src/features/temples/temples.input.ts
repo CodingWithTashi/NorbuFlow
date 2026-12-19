@@ -10,7 +10,7 @@ import { templeFeatures } from './temple';
 // A logo is a small picture; nothing larger has a reason to arrive.
 const maxLogoBytes = 5 * 1024 * 1024;
 
-function isTimeZone(value: string): boolean {
+export function isTimeZone(value: string): boolean {
   try {
     new Intl.DateTimeFormat('en', { timeZone: value });
     return true;

@@ -1,6 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../app/router/app_routes.dart';
 import '../../../../core/layout/responsive.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -10,7 +12,7 @@ import '../../../../core/widgets/decor.dart';
 import '../../domain/temple.dart';
 import '../temple_labels.dart';
 import '../view_models/temple_session.dart';
-import '../widgets/add_temple_locked.dart';
+import '../widgets/add_temple_tile.dart';
 
 /// First screen after sign-in: choose which temple to work in. Choosing one
 /// is what lets the router into the app.
@@ -60,7 +62,7 @@ class TemplePickerScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: 18),
-                  const AddTempleLocked(),
+                  AddTempleTile(onAdd: () => context.go(AppRoutes.addTemple)),
                 ],
               ),
             ),

@@ -3,9 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/app_failure.dart';
 import '../../../../core/error/command.dart';
-import '../../../../core/error/result.dart';
 import '../../../../core/error/validation_issue.dart';
-import '../../../../core/models/photo_source.dart';
+import '../../../../core/feedback/app_messenger.dart';
 import '../../../../core/services/photo_picker.dart';
 import '../../../../core/theme/accent_preset.dart';
 import '../../../../core/utils/validators.dart';
@@ -18,6 +17,7 @@ class TempleSettingsState {
     required this.draft,
     this.nameIssue,
     this.saving = false,
+    this.uploadingLogo = false,
   });
 
   /// Edits not yet saved.
@@ -25,15 +25,20 @@ class TempleSettingsState {
   final ValidationIssue? nameIssue;
   final bool saving;
 
+  /// A logo has been picked and is on its way to the backend.
+  final bool uploadingLogo;
+
   TempleSettingsState copyWith({
     Temple? draft,
     ValidationIssue? Function()? nameIssue,
     bool? saving,
+    bool? uploadingLogo,
   }) {
     return TempleSettingsState(
       draft: draft ?? this.draft,
       nameIssue: nameIssue == null ? this.nameIssue : nameIssue(),
       saving: saving ?? this.saving,
+      uploadingLogo: uploadingLogo ?? this.uploadingLogo,
     );
   }
 }
@@ -70,7 +75,7 @@ class TempleSettingsViewModel extends Notifier<TempleSettingsState> {
 
   void _edit(Temple draft) => state = state.copyWith(draft: draft);
 
-  /// Picks a logo and applies it straight away, independently of the other
+  /// Picks a logo and saves it straight away, independently of the other
   /// unsaved fields. Returns whether the logo changed.
   Future<bool> pickLogo() async {
     final picked = await runCommand(
@@ -81,13 +86,17 @@ class TempleSettingsViewModel extends Notifier<TempleSettingsState> {
     final bytes = picked.valueOrNull;
     if (bytes == null || !ref.mounted) return false;
 
-    final saved = ref.read(currentTempleProvider);
-    if (saved == null) return false;
-    final logo = MemoryPhoto(bytes);
+    state = state.copyWith(uploadingLogo: true);
     final result = await ref
         .read(templesProvider.notifier)
-        .saveTemple(saved.copyWith(logo: logo));
-    if (result.isOk && ref.mounted) _edit(state.draft.copyWith(logo: logo));
+        .saveLogo(state.draft.id, bytes);
+    if (!ref.mounted) return result.isOk;
+    // The logo as it was kept; the fields being edited stay as they are.
+    final logo = result.valueOrNull?.logo;
+    state = state.copyWith(
+      uploadingLogo: false,
+      draft: logo == null ? null : state.draft.copyWith(logo: logo),
+    );
     return result.isOk;
   }
 
@@ -101,10 +110,26 @@ class TempleSettingsViewModel extends Notifier<TempleSettingsState> {
       return false;
     }
     state = state.copyWith(saving: true);
-    final Result<Temple> result = await ref
+    final result = await ref
         .read(templesProvider.notifier)
-        .saveTemple(state.draft);
-    if (ref.mounted) state = state.copyWith(saving: false);
+        .saveTemple(state.draft, notify: false);
+    if (!ref.mounted) return result.isOk;
+
+    final failure = result.failureOrNull;
+    final refused = failure is ValidationFailure
+        ? failure.issues['name']
+        : null;
+    // Only a name the ID card cannot print is about a field; anything else
+    // goes to a toast.
+    if (failure != null && refused == null) {
+      ref.read(appMessengerProvider.notifier).showFailure(failure);
+    }
+    state = state.copyWith(
+      saving: false,
+      nameIssue: () => refused,
+      // As the backend tidied it.
+      draft: result.valueOrNull,
+    );
     return result.isOk;
   }
 }

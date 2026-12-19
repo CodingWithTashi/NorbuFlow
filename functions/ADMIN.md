@@ -212,8 +212,18 @@ it, so a temple gets one in three steps, not by a request:
 
 ## Other roles
 
-Staff other than admins are still added from a terminal:
+A temple's admin adds the rest of its team in the app: More, Temple team,
+Invite someone. That puts the email on the team and gives it an account, as
+`temples-addAdmin` does, and nothing is emailed either: the app hands the
+admin a message to send them. An admin can also add another temple there
+("Add a temple"), which starts as one registered here does, on the standard
+card.
+
+From a terminal, for when the app cannot be used:
 
 ```sh
 npm run db:staff -- <temple-id> <email> <role>
 ```
+
+This writes the team only: unlike the app and `temples-addAdmin`, it gives
+the email no Firebase account.

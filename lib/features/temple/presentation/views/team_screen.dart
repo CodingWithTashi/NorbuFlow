@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -36,20 +36,15 @@ class TeamScreen extends ConsumerWidget {
     final viewModel = ref.read(teamProvider.notifier);
 
     Future<void> saveRole(TeamMember member, Role role) async {
-      if (role != member.role) {
-        final result = await viewModel.updateRole(member, role);
-        if (!result.isOk) return;
-      }
-      if (member.invitePending) {
-        final resent = await viewModel.resendInvite(member.id);
-        if (resent.isOk) ref.toast(l10n.toastInviteResent(member.email));
-      } else if (role == member.role) {
+      if (role == member.role) {
         ref.toast(l10n.toastNoChanges);
-      } else {
-        ref.toast(
-          l10n.toastRoleSaved(firstNameOf(member.name), role.label(l10n)),
-        );
+        return;
       }
+      final result = await viewModel.updateRole(member, role);
+      if (!result.isOk) return;
+      ref.toast(
+        l10n.toastRoleSaved(firstNameOf(member.name), role.label(l10n)),
+      );
     }
 
     Future<void> remove(TeamMember member) async {
@@ -59,9 +54,7 @@ class TeamScreen extends ConsumerWidget {
         title: pending
             ? l10n.teamCancelInviteTitle(member.name)
             : l10n.teamRemoveTitle(member.name),
-        message: pending
-            ? l10n.teamCancelInviteBody
-            : l10n.teamRemoveBody(member.name, temple?.nameEn ?? ''),
+        message: l10n.teamRemoveBody(member.name, temple?.nameEn ?? ''),
         confirmLabel: pending ? l10n.teamCancelInviteYes : l10n.teamRemoveYes,
         cancelLabel: l10n.teamKeep,
       );
@@ -93,12 +86,18 @@ class TeamScreen extends ConsumerWidget {
           context.go(AppRoutes.home);
         case RemoveMember():
           await remove(member);
+        case SendInviteMessage():
+          await showInviteMessageSheet(context, member);
       }
     }
 
+    // Nothing is sent to someone who is added, so the admin is handed the
+    // message to send them. That sheet says they are on the team: a toast
+    // as well would cover its buttons.
     Future<void> invite() async {
       final invited = await showInviteSheet(context);
-      if (invited != null) ref.toast(l10n.toastInviteSent(invited.email));
+      if (invited == null || !context.mounted) return;
+      await showInviteMessageSheet(context, invited);
     }
 
     return AppPage(

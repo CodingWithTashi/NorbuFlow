@@ -31,6 +31,7 @@ import '../../features/reports/presentation/views/reports_screen.dart';
 import '../../features/reports/presentation/views/tax_receipts_screen.dart';
 import '../../features/settings/presentation/views/more_screen.dart';
 import '../../features/temple/presentation/view_models/temple_session.dart';
+import '../../features/temple/presentation/views/add_temple_screen.dart';
 import '../../features/temple/presentation/views/team_screen.dart';
 import '../../features/temple/presentation/views/temple_picker_screen.dart';
 import '../../features/temple/presentation/views/temple_settings_screen.dart';
@@ -62,7 +63,9 @@ final routerProvider = Provider<GoRouter>((ref) {
 
       if (!signedIn) return public ? null : AppRoutes.login;
       if (!hasTemple) {
-        return location == AppRoutes.temples ? null : AppRoutes.temples;
+        return AppRoutes.withoutTemple.contains(location)
+            ? null
+            : AppRoutes.temples;
       }
       if (public || location == AppRoutes.temples) return AppRoutes.home;
       return null;
@@ -81,6 +84,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.temples,
         builder: (_, _) => const TemplePickerScreen(),
+        routes: [
+          GoRoute(path: 'add', builder: (_, _) => const AddTempleScreen()),
+        ],
       ),
       // Branch order is the tab order in AppShell.
       StatefulShellRoute.indexedStack(

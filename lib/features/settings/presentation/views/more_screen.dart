@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -119,7 +119,7 @@ class MoreScreen extends ConsumerWidget {
               ListRow(
                 leading: rowIcon(AppIcons.swap),
                 title: l10n.settingsSwitchRow,
-                subtitle: temple?.url,
+                subtitle: temple?.caption,
                 minHeight: 76,
                 showChevron: true,
                 onTap: () => showTempleSwitcher(context, ref),

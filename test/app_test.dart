@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -54,6 +54,7 @@ const _locations = [
   AppRoutes.more,
   AppRoutes.team,
   AppRoutes.templeSettings,
+  AppRoutes.addTemple,
 ];
 
 /// The members screens that differ once the backend is on: the member list,

@@ -1,11 +1,12 @@
 import 'dart:io';
 import 'dart:ui' show PointerDeviceKind;
 
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:norbu_flow/core/models/formatted_text.dart';
 import 'package:norbu_flow/core/services/clipboard_reader.dart';
@@ -579,19 +580,17 @@ void main() {
       return host;
     }
 
-    testWidgets(
-      'brings the text back just as it was, less its marks',
-      (tester) async {
-        final host = await deleted(tester);
+    testWidgets('brings the text back just as it was, less its marks', (
+      tester,
+    ) async {
+      final host = await deleted(tester);
 
-        await undo(tester, LogicalKeyboardKey.metaLeft);
+      await undo(tester, LogicalKeyboardKey.metaLeft);
 
-        expect(shown(tester).text, 'One.\nTwo.');
-        expect(host.value, FormattedText.plain('One.\nTwo.'));
-        expect(tester.takeException(), isNull);
-      },
-      variant: TargetPlatformVariant.only(TargetPlatform.iOS),
-    );
+      expect(shown(tester).text, 'One.\nTwo.');
+      expect(host.value, FormattedText.plain('One.\nTwo.'));
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
     testWidgets('that cannot be told from typing is tidied as a paste is, '
         'after it has landed', (tester) async {

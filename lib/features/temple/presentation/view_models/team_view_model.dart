@@ -6,6 +6,8 @@ import '../../../../core/error/command.dart';
 import '../../../../core/error/result.dart';
 import '../../../../core/error/validation_issue.dart';
 import '../../../../core/feedback/app_messenger.dart';
+import '../../../../core/services/contact_launcher.dart';
+import '../../../../core/services/message_sharer.dart';
 import '../../../../core/utils/validators.dart';
 import '../../data/temple_repositories.dart';
 import '../../domain/role.dart';
@@ -26,7 +28,10 @@ class TeamViewModel extends AsyncNotifier<List<TeamMember>> {
 
   List<TeamMember> get _team => state.value ?? const [];
 
-  /// [notify] is false because the invite sheet shows the failure inline.
+  /// Puts someone on the team, who may sign in from then on. Nothing is sent
+  /// to them: the admin tells them ([emailInvite], [shareInvite]).
+  ///
+  /// `notify` is off because the invite sheet shows the failure inline.
   Future<Result<TeamMember>> invite(String email, Role role) async {
     final result = await runCommand(
       ref,
@@ -40,10 +45,28 @@ class TeamViewModel extends AsyncNotifier<List<TeamMember>> {
     return result;
   }
 
-  Future<Result<void>> resendInvite(String memberId) => runCommand(
+  /// Opens the mail app with the invitation written to [member]. The words
+  /// are the view's: they are in the admin's language.
+  Future<Result<void>> emailInvite(
+    TeamMember member, {
+    required String subject,
+    required String body,
+  }) => runCommand(
     ref,
-    () => _repository.resendInvite(_templeId, memberId),
-    source: 'team.resendInvite',
+    () => ref
+        .read(contactLauncherProvider)
+        .email(member.email, subject: subject, body: body),
+    source: 'team.emailInvite',
+  );
+
+  /// Opens the share sheet with the invitation, to send some other way.
+  Future<Result<void>> shareInvite({
+    required String subject,
+    required String body,
+  }) => runCommand(
+    ref,
+    () => ref.read(messageSharerProvider).share(body, subject: subject),
+    source: 'team.shareInvite',
   );
 
   Future<Result<TeamMember>> updateRole(TeamMember member, Role role) async {
@@ -56,13 +79,13 @@ class TeamViewModel extends AsyncNotifier<List<TeamMember>> {
     }
     final result = await runCommand(
       ref,
-      () => _repository.updateRole(_templeId, member.id, role),
+      () => _repository.updateRole(_templeId, member.email, role),
       source: 'team.updateRole',
     );
     if (result case Ok(:final value) when ref.mounted) {
       state = AsyncData([
         for (final existing in _team)
-          existing.id == value.id ? value : existing,
+          existing.email == member.email ? value : existing,
       ]);
     }
     return result;
@@ -71,13 +94,13 @@ class TeamViewModel extends AsyncNotifier<List<TeamMember>> {
   Future<Result<void>> remove(TeamMember member) async {
     final result = await runCommand(
       ref,
-      () => _repository.remove(_templeId, member.id),
+      () => _repository.remove(_templeId, member.email),
       source: 'team.remove',
     );
     if (result.isOk && ref.mounted) {
       state = AsyncData([
         for (final existing in _team)
-          if (existing.id != member.id) existing,
+          if (existing.email != member.email) existing,
       ]);
     }
     return result;

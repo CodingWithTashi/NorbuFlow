@@ -1,16 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/feedback/app_messenger.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/app_icon.dart';
 import '../../../../core/widgets/decor.dart';
+import '../view_models/temple_session.dart';
 
-/// "Add a temple", shown locked. Temples are registered by NorbuFlow, not
-/// from the app, so tapping it only says so.
-class AddTempleLocked extends ConsumerWidget {
-  const AddTempleLocked({super.key, this.radius = 20});
+/// "Add a temple". Whoever already runs a temple may add another; for
+/// everyone else it is shown locked, and tapping it says why.
+class AddTempleTile extends ConsumerWidget {
+  const AddTempleTile({super.key, required this.onAdd, this.radius = 20});
 
+  /// Opens the Add a temple screen.
+  final VoidCallback onAdd;
   final double radius;
 
   @override
@@ -18,6 +21,9 @@ class AddTempleLocked extends ConsumerWidget {
     final colors = context.colors;
     final type = context.type;
     final l10n = context.l10n;
+    final open = ref.watch(canAddTempleProvider);
+    final ink = open ? colors.ink : colors.inkMuted;
+
     return Material(
       color: colors.card,
       shape: RoundedRectangleBorder(
@@ -26,7 +32,7 @@ class AddTempleLocked extends ConsumerWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => ref.toast(l10n.templesAddLockedBody),
+        onTap: open ? onAdd : () => ref.toast(l10n.templesAddLockedBody),
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 76),
           child: Padding(
@@ -37,9 +43,9 @@ class AddTempleLocked extends ConsumerWidget {
                 IconChip(
                   size: 48,
                   child: AppIcon(
-                    AppIcons.lock,
+                    open ? AppIcons.plus : AppIcons.lock,
                     size: 24,
-                    color: colors.inkMuted,
+                    color: open ? colors.accentText : colors.inkMuted,
                   ),
                 ),
                 Expanded(
@@ -52,12 +58,12 @@ class AddTempleLocked extends ConsumerWidget {
                         style: type.sans(
                           17,
                           weight: FontWeight.w600,
-                          color: colors.inkMuted,
+                          color: ink,
                           height: 1.3,
                         ),
                       ),
                       Text(
-                        l10n.templesAddLockedBody,
+                        open ? l10n.templesAddBody : l10n.templesAddLockedBody,
                         style: type.sans(
                           14,
                           color: colors.inkMuted,
@@ -67,11 +73,18 @@ class AddTempleLocked extends ConsumerWidget {
                     ],
                   ),
                 ),
-                StatusPill(
-                  label: l10n.templesAddLocked,
-                  icon: AppIcons.lock,
-                  tone: PillTone.neutral,
-                ),
+                if (open)
+                  AppIcon(
+                    AppIcons.chevronRight,
+                    size: 20,
+                    color: colors.inkMuted,
+                  )
+                else
+                  StatusPill(
+                    label: l10n.templesAddLocked,
+                    icon: AppIcons.lock,
+                    tone: PillTone.neutral,
+                  ),
               ],
             ),
           ),

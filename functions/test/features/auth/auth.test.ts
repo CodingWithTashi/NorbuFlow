@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Database } from '../../../src/core/database';
+import { displayNameFromEmail } from '../../../src/core/display-name';
 import { parseInput } from '../../../src/core/validation';
 import { checkEmailInput } from '../../../src/features/auth/auth.input';
 import { AuthService } from '../../../src/features/auth/auth.service';
-import { displayNameFromEmail } from '../../../src/features/auth/display-name';
 import { PostgresUserRepository } from '../../../src/features/auth/postgres-user.repository';
 import { PostgresTempleRepository } from '../../../src/features/temples/postgres-temple.repository';
 import { TempleAccess } from '../../../src/features/temples/temple-access';
